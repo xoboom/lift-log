@@ -72,6 +72,19 @@ background:linear-gradient(180deg,var(--ac2),var(--ac));box-shadow:0 10px 26px c
 .tb:empty{display:none}
 .row>div:first-child{flex:1;min-width:0}
 .tms{flex:0 0 auto}.nw{white-space:nowrap}
+
+.seg{margin-bottom:14px}
+.mus{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;font-size:12px;color:var(--mut)}
+select{font:inherit;font-size:14px;background:var(--field);color:var(--tx);border:0;border-radius:999px;padding:6px 12px;box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+.kpi{display:flex;gap:18px;margin:6px 0 4px}.kpi b{display:block;font-size:24px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tip{font-size:13px;color:var(--mut);min-height:1.4em;margin-top:6px;font-variant-numeric:tabular-nums}
+.ms{display:grid;grid-template-columns:86px 1fr 82px;align-items:center;gap:8px;margin:7px 0;font-size:14px}
+.ms .n{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.e1{display:grid;grid-template-columns:1fr 96px 64px;align-items:center;gap:10px;padding:9px 0;border-top:1px solid color-mix(in srgb,var(--mut) 22%,transparent)}
+.e1 .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:650}
+.up{color:var(--ac)}.dn{color:var(--bad)}
+svg text{fill:var(--mut);font:10px -apple-system,system-ui,sans-serif}
+[data-tip]{cursor:pointer}
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:20;padding:12px 20px;border-radius:999px;font-weight:650;white-space:nowrap;background:color-mix(in srgb,var(--base) 78%,transparent);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:var(--sh),inset 0 1px 0 var(--edge);animation:drop .4s cubic-bezier(.3,1.5,.5,1)}
 .toast[hidden]{display:none}
 @keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
@@ -107,7 +120,7 @@ const CFG={mode:"double",dl:true,pct:10,miss:2,u:"lb",rest:90,snd:true};
 /* ---------- state ---------- */
 let S={plan:defPlan(),cfg:{...CFG},log:[]};
 let D={};                 // drafts for the workout in progress: {dayIndex:{exerciseId:{w,d:[]}}}, kept on this device only
-let tab=0,view="train",menuOpen=false,pendingRender=false;
+let hv="log",tab=0,view="train",menuOpen=false,pendingRender=false;
 let cloud=null;           // Firebase handles when accounts are set up
 let user=null,ready=false,authKnown=false,authMsg="",authNote="",oldLocal=null;
 
@@ -120,7 +133,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* ---------- data clean-up (also upgrades data from the old version) ---------- */
 function normPlan(p){
   if(!p||!Array.isArray(p.days)||!p.days.length)return defPlan();
-  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0)}))}))};
+  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m?{m:String(e.m)}:{})}))}))};
 }
 const planNeedsIds=p=>!!(p&&p.days&&p.days.some(d=>(d.e||[]).some(e=>!e.id)));
 function normLog(log){
@@ -191,15 +204,17 @@ function train(){
   $("#main").innerHTML=dayPicker()+importBanner()+h+`<button class="btn" id="fin">Finish workout</button>`;
 }
 function hist(){
-  if(!S.log.length){$("#main").innerHTML=importBanner()+`<div class="card mut">No workouts logged yet.</div>`;return}
-  $("#main").innerHTML=importBanner()+S.log.slice().reverse().map(s=>`<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}</div></div>`+
+  const seg=`<div class="days seg">${[["log","Log"],["stats","Stats"]].map(([k,l])=>`<button class="dp ${hv===k?"on":""}" data-hv="${k}">${l}</button>`).join("")}</div>`;
+  if(!S.log.length){$("#main").innerHTML=seg+importBanner()+`<div class="card mut">No workouts logged yet.</div>`;return}
+  if(hv==="stats"){$("#main").innerHTML=seg+statsView();return}
+  $("#main").innerHTML=seg+importBanner()+S.log.slice().reverse().map(s=>`<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}</div></div>`+
   s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}${x.pr?` <span class="pb">🏆 New best</span>`:""}</span><span>${x.w||"–"} ${S.cfg.u}${x.t?" × "+x.t:""} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
-  `<button class="btn sec sm" data-del="${esc(s.id)}" style="margin-top:10px">Delete</button></div>`).join("");
+  `<div class="mut" style="margin-top:8px">Volume ${num(volW(s))} ${S.cfg.u}</div><button class="btn sec sm" data-del="${esc(s.id)}" style="margin-top:10px">Delete</button></div>`).join("");
 }
 function edit(){
   const u=S.cfg.u;
   $("#main").innerHTML=S.plan.days.map((d,a)=>`<div class="card"><input data-dn="${a}" value="${esc(d.n)}" aria-label="Workout name" style="width:100%;font-weight:600;margin-bottom:8px"><div class="lbl"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+${u}</span><span></span></div>`+
-  d.e.map((e,b)=>`<div class="ed"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}" aria-label="Sets"><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}" aria-label="Rep range"><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}" aria-label="Weight increase"><button class="x" data-rm="${a},${b}" aria-label="Remove exercise">×</button></div>`).join("")+
+  d.e.map((e,b)=>`<div class="ed"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}" aria-label="Sets"><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}" aria-label="Rep range"><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}" aria-label="Weight increase"><button class="x" data-rm="${a},${b}" aria-label="Remove exercise">×</button></div><div class="mus">Muscle <select data-f="m" data-a="${a}" data-b="${b}" aria-label="Muscle group for ${esc(e.n)}">${MUS.map(m=>`<option ${m===(e.m||guessMuscle(e.n))?"selected":""}>${m}</option>`).join("")}</select></div>`).join("")+
   `<div class="btns"><button class="btn sec sm" data-add="${a}">+ Add exercise</button>${S.plan.days.length>1?`<button class="btn sec sm bad" data-rmday="${a}">Remove day</button>`:""}</div></div>`).join("")+
   `<button class="btn sec" id="addday">+ Add workout day</button><button class="btn sec" id="rst">Reset plan to default</button><div class="mut" style="margin:8px 4px">“+${u}” is how much weight is added after you check every set. Renaming an exercise keeps its history. See Settings for how progression works.</div>`;
 }
@@ -242,6 +257,76 @@ document.addEventListener("focusout",()=>{if(pendingRender)setTimeout(()=>{const
 const ICONS={"train": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12\"/></svg>", "hist": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>", "edit": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01\"/></svg>", "set": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1\"/></svg>"};
 function dayPicker(){return `<div class="days">${S.plan.days.map((d,i)=>`<button class="dp ${tab===i?"on":""}" data-t="${i}">${esc(d.n)}</button>`).join("")}</div>`}
 function tabBar(){$("#tb").innerHTML=[["train","Workout"],["hist","History"],["edit","Plan"],["set","Settings"]].map(([v,l])=>`<button class="ti ${view===v?"on":""}" data-v="${v}">${ICONS[v]}${l}</button>`).join("")}
+
+
+/* ---------- stats ---------- */
+const MUS=["Chest","Back","Shoulders","Biceps","Triceps","Quads","Hamstrings","Glutes","Calves","Core","Other"];
+// Best guess from the exercise name; you can change it in Plan.
+function guessMuscle(n){n=n.toLowerCase();
+  const R=[[/calf/,"Calves"],[/hip thrust|glute|kickback|abduct/,"Glutes"],[/leg curl|hamstring|romanian|rdl|deadlift|good morning/,"Hamstrings"],
+  [/squat|leg press|lunge|split|leg extension|hack|step.?up/,"Quads"],[/overhead|shoulder|lateral|rear delt|face pull|ohp|military|arnold|upright/,"Shoulders"],
+  [/tricep|pushdown|skull|close.?grip/,"Triceps"],[/row|pulldown|pull.?up|chin|lat\b|pullover/,"Back"],[/bench|chest|fly|incline|dip|push.?up|pec/,"Chest"],
+  [/curl/,"Biceps"],[/extension/,"Triceps"],[/crunch|plank|\bab|core|leg raise|sit.?up/,"Core"]];
+  for(const [r,m] of R)if(r.test(n))return m;return "Other"}
+const planEx=()=>S.plan.days.flatMap(d=>d.e);
+const findEx=x=>planEx().find(e=>same(x,e));
+const muscleOf=x=>{const e=findEx(x);return (e&&e.m)||guessMuscle((e||x).n)};
+// Reps: the target you were set (double progression), otherwise the bottom of the exercise's rep range.
+const repsOf=x=>x.t||(()=>{const e=findEx(x);return e?rng(e)[0]:8})();
+const doneSets=x=>x.d.filter(Boolean).length;
+const volEx=x=>doneSets(x)*repsOf(x)*(x.w||0);
+const volW=w=>w.ex.reduce((a,x)=>a+volEx(x),0);
+const e1rm=x=>x.w*(1+repsOf(x)/30);
+const num=n=>Math.round(n).toLocaleString();
+const wkStart=ts=>{const d=new Date(ts);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+const md=ts=>{const d=new Date(ts);return (d.getMonth()+1)+"/"+d.getDate()};
+// bar with rounded top corners only (anchored to the baseline)
+const bar=(x,y,w,h,r)=>{r=Math.min(r,w/2,h);return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`};
+
+function statsView(){
+  const u=S.cfg.u,now=Date.now(),wk=7*864e5;
+  // 1) sets per muscle, last 7 days
+  const cnt={};MUS.forEach(m=>cnt[m]=0);
+  const recent=S.log.filter(w=>w.ts>now-wk);
+  recent.forEach(w=>w.ex.forEach(x=>{cnt[muscleOf(x)]+=doneSets(x)}));
+  const inPlan=new Set(planEx().map(e=>e.m||guessMuscle(e.n)));
+  const rows=MUS.filter(m=>inPlan.has(m)||cnt[m]>0);
+  const mx=Math.max(25,...rows.map(m=>cnt[m]));
+  const pct=v=>(v/mx*100).toFixed(1)+"%";
+  const muscles=`<div class="card"><div class="nm">Hard sets per muscle</div><div class="mut">Last 7 days · completed sets · shaded zone is the 10–20 target</div>`+
+    rows.map(m=>{const v=cnt[m],st=v<10?"low":v>20?"high":"ok",lab=st==="low"?"Low":st==="high"?"High":"✓ Good";
+      return `<div class="ms"><span>${m}</span><svg width="100%" height="14" role="img" aria-label="${m}: ${v} sets"><rect x="${pct(10)}" y="0" width="${(10/mx*100).toFixed(1)}%" height="14" rx="3" style="fill:color-mix(in srgb,var(--ac) 14%,transparent)"/>${v?`<rect x="0" y="3" width="${pct(v)}" height="8" rx="4" style="fill:var(--ac)"/>`:""}</svg><span class="n">${v} <span class="mut">${lab}</span></span></div>`}).join("")+
+    `<div class="mut" style="margin-top:6px">Compound lifts count toward their main muscle only. Change an exercise's muscle in Plan.</div></div>`;
+
+  // 2) weekly volume, last 8 weeks
+  const w0=wkStart(now),weeks=Array.from({length:8},(_,i)=>w0-(7-i)*wk);
+  const vol=weeks.map(t=>S.log.filter(w=>wkStart(w.ts)===t).reduce((a,w)=>a+volW(w),0));
+  const vm=Math.max(1,...vol),W=320,H=120,pad=18,bw=(W-14)/8-6;
+  const thisW=vol[7],lastW=vol[6],lastSoFar=S.log.filter(w=>wkStart(w.ts)===weeks[6]&&w.ts<=now-wk).reduce((a,w)=>a+volW(w),0),ch=lastSoFar?Math.round((thisW-lastSoFar)/lastSoFar*100):null;
+  const volume=`<div class="card"><div class="nm">Weekly volume</div><div class="mut">Sets × reps × weight, weeks start Monday</div>
+    <div class="kpi"><div><b>${num(thisW)}</b><span class="mut">${u} this week so far</span></div><div><b>${num(lastW)}</b><span class="mut">${u} all of last week</span></div></div>${ch!==null?`<div class="mut"><span class="${ch>=0?"up":"dn"}">${ch>=0?"▲":"▼"} ${Math.abs(ch)}%</span> vs. this point last week</div>`:""}
+    <svg viewBox="0 0 ${W} ${H+pad}" width="100%" role="img" aria-label="Weekly volume for the last 8 weeks">
+    <line x1="0" x2="${W}" y1="${H}" y2="${H}" style="stroke:var(--mut);stroke-opacity:.35"/>`+
+    vol.map((v,i)=>{const h=v/vm*(H-10),x=7+i*(bw+6);
+      return `<g data-tip="Week of ${md(weeks[i])}: ${num(v)} ${u}"><rect x="${x-3}" y="0" width="${bw+6}" height="${H+pad}" fill="transparent"/>${v?`<path d="${bar(x,H-h,bw,h,4)}" style="fill:var(--ac)${i<7?";fill-opacity:.55":""}"/>`:""}<text x="${x+bw/2}" y="${H+13}" text-anchor="middle">${md(weeks[i])}</text></g>`}).join("")+
+    `</svg><div class="tip">Tap a bar for its total.</div></div>`;
+
+  // 3) estimated 1-rep max per exercise
+  const seen=new Set(),list=[];
+  planEx().forEach(e=>{if(seen.has(e.id))return;seen.add(e.id);
+    const pts=S.log.flatMap(w=>w.ex.filter(x=>same(x,e)&&x.w&&x.d.some(Boolean)).map(x=>({ts:w.ts,v:e1rm(x)})));
+    if(pts.length)list.push({e,pts})});
+  const spark=(pts)=>{const p=pts.slice(-12),lo=Math.min(...p.map(q=>q.v)),hi=Math.max(...p.map(q=>q.v)),sw=96,sh=34,
+      X=i=>p.length<2?sw/2:4+i*(sw-8)/(p.length-1),Y=v=>hi===lo?sh/2:sh-4-(v-lo)/(hi-lo)*(sh-8);
+    return `<svg width="${sw}" height="${sh}" role="img" aria-label="Trend">${p.length>1?`<polyline points="${p.map((q,i)=>X(i)+","+Y(q.v)).join(" ")}" style="fill:none;stroke:var(--ac);stroke-width:2" stroke-linejoin="round" stroke-linecap="round"/>`:""}`+
+      p.map((q,i)=>`<g data-tip="${md(q.ts)}: ~${num(q.v)} ${u}"><circle cx="${X(i)}" cy="${Y(q.v)}" r="10" fill="transparent"/>${i===p.length-1?`<circle cx="${X(i)}" cy="${Y(q.v)}" r="4" style="fill:var(--ac);stroke:var(--base);stroke-width:2"/>`:""}</g>`).join("")+`</svg>`};
+  const e1=`<div class="card"><div class="nm">Estimated 1-rep max</div><div class="mut">Weight × (1 + reps ÷ 30) from your latest session. Small number = change since your first logged session.</div>`+
+    (list.length?list.map(({e,pts})=>{const cur=pts[pts.length-1].v,best=Math.max(...pts.map(q=>q.v)),d=Math.round(cur-pts[0].v);
+      const dup=list.filter(q=>q.e.n.trim().toLowerCase()===e.n.trim().toLowerCase()).length>1,dn=dup?(S.plan.days.find(d=>d.e.includes(e))||{}).n:"";
+      return `<div class="e1"><div><div style="font-weight:600">${esc(e.n)}${dn?` <span class="mut" style="font-weight:400">· ${esc(dn)}</span>`:""}</div><div class="mut">Best ~${num(best)} ${u}</div></div>${spark(pts)}<div class="v">${num(cur)}<div class="mut ${d>0?"up":d<0?"dn":""}" style="font-weight:500">${d>0?"+":""}${d}</div></div></div>`}).join("")
+      :`<div class="mut" style="margin-top:8px">Log a workout to see this.</div>`)+`<div class="tip">Tap a point on a trend line for that day.</div></div>`;
+  return muscles+volume+e1;
+}
 
 /* ---------- next workout ---------- */
 // A day with ticked sets (workout in progress) wins; otherwise the day after the last one you logged.
@@ -320,10 +405,13 @@ function importData(v,askPlan){
 /* ---------- events ---------- */
 document.addEventListener("click",ev=>{
   if(menuOpen&&!ev.target.closest("#menu,#mb")){menuOpen=false;render();return}
+  const tp=ev.target.closest&&ev.target.closest("[data-tip]");
+  if(tp){const c=tp.closest(".card"),o=c&&c.querySelector(".tip");if(o)o.textContent=tp.dataset.tip;return}
   const t=ev.target.closest("button");if(!t)return;const B=t.dataset;
   if(t.id==="mb"){menuOpen=!menuOpen}
   else if(B.t!==undefined){view="train";tab=+B.t;menuOpen=false;scrollTo(0,0)}
   else if(B.v){view=B.v;menuOpen=false;scrollTo(0,0)}
+  else if(B.hv){hv=B.hv}
   else if(B.mode){S.cfg.mode=B.mode;savePlan()}
   else if(B.dl){S.cfg.dl=!S.cfg.dl;savePlan()}
   else if(B.snd){S.cfg.snd=!S.cfg.snd;savePlan()}
@@ -359,7 +447,7 @@ document.addEventListener("input",ev=>{const i=ev.target;if(i.dataset.w){draft(i
 document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
   if(i.id==="file"){const f=i.files[0];i.value="";if(!f)return;f.text().then(t=>{let v;try{v=JSON.parse(t)}catch(e){alert("That file isn't valid JSON.");return}importData(v,true)});return}
   if(B.dn!==undefined){S.plan.days[+B.dn].n=i.value.trim()||"Workout";savePlan()}
-  else if(B.f){const e=S.plan.days[+B.a].e[+B.b];e[B.f]=B.f==="n"||B.f==="r"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan()}
+  else if(B.f){const e=S.plan.days[+B.a].e[+B.b];e[B.f]=B.f==="n"||B.f==="r"||B.f==="m"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan()}
   else if(B.cfg){const v=parseFloat(i.value);S.cfg[B.cfg]=B.cfg==="rest"?Math.max(0,Math.round(v)||0):Math.max(1,v||1);savePlan()}
 });
 
