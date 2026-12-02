@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#eaf1ee">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070a09">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lift Log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Lift Log</title>
+<style>
+:root{color-scheme:light;--tx:#0d1512;--mut:rgba(40,52,47,.62);--ac:#18a56f;--ac2:#34d399;--bad:#d9483b;
+--glass:rgba(255,255,255,.38);--glass2:rgba(255,255,255,.55);--edge:rgba(255,255,255,.85);--edge2:rgba(255,255,255,.18);
+--sh:0 10px 30px rgba(18,40,30,.12),0 1px 2px rgba(18,40,30,.06);--field:rgba(255,255,255,.45);
+--ring:rgba(20,60,45,.16);--b1:#8fe6bd;--b2:#9cc8ff;--b3:#ffc9a6;--b4:#d9c2ff;--base:#eaf1ee}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--tx:#f1f5f3;--mut:rgba(225,235,230,.6);--ac:#3ddc97;--ac2:#7af0c0;--bad:#ff8a7a;
+--glass:rgba(30,36,33,.34);--glass2:rgba(60,70,66,.42);--edge:rgba(255,255,255,.32);--edge2:rgba(255,255,255,.05);
+--sh:0 12px 34px rgba(0,0,0,.45);--field:rgba(255,255,255,.07);
+--ring:rgba(255,255,255,.14);--b1:#145c42;--b2:#1b3a73;--b3:#6a3524;--b4:#3d2a6e;--base:#070a09}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;color:var(--tx);font:17px/1.35 -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;max-width:560px;
+padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(120px + env(safe-area-inset-bottom,0px));background:var(--base);min-height:100vh}
+body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;
+background:radial-gradient(32% 28% at 18% 12%,var(--b1),transparent 70%),radial-gradient(30% 26% at 88% 26%,var(--b2),transparent 70%),
+radial-gradient(38% 30% at 70% 78%,var(--b3),transparent 70%),radial-gradient(34% 30% at 12% 70%,var(--b4),transparent 70%),var(--base);
+filter:blur(10px) saturate(1.15)}
+/* the glass material */
+.g,.card,.opt,.tb,.days,.mb{background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
+box-shadow:var(--sh),inset 0 1px 0 var(--edge),inset 0 -1px 0 var(--edge2);position:relative;border:0}
+.card::after,.opt::after,.tb::after,.days::after,.chk::after,.btn::after,.w::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+background:linear-gradient(140deg,var(--edge),transparent 38%,transparent 62%,var(--edge) 100%);
+-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+h1{font-size:34px;font-weight:700;letter-spacing:-.02em;margin:0 4px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;padding:18px 0 12px}
+.mb,#menu{display:none!important}
+.card{border-radius:26px;padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.nm{font-weight:650;font-size:17px;letter-spacing:-.01em}.mut{color:var(--mut);font-size:14px}
+.hint{font-size:13px;color:var(--ac);margin-top:8px;display:inline-block;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--ac) 14%,transparent);font-weight:550}
+.sets{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.chk{position:relative;width:50px;height:50px;border-radius:50%;border:0;background:var(--field);color:#fff;font-size:22px;font-family:inherit;
+box-shadow:inset 0 0 0 1.5px var(--ring),inset 0 1px 2px rgba(0,0,0,.08);transition:transform .25s cubic-bezier(.3,1.6,.5,1),background .2s}
+.chk:active{transform:scale(.88)}
+.chk.on{background:radial-gradient(120% 90% at 30% 20%,var(--ac2),var(--ac));box-shadow:0 6px 18px color-mix(in srgb,var(--ac) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.6)}
+input{font:inherit;background:var(--field);color:var(--tx);border:0;border-radius:14px;padding:10px;min-width:0;box-shadow:inset 0 1px 2px rgba(0,0,0,.08)}
+input:focus{outline:2px solid color-mix(in srgb,var(--ac) 60%,transparent)}
+.w{width:92px;text-align:center;font-size:20px;font-weight:650;border-radius:999px;padding:10px 6px}
+.btn{position:relative;width:100%;border:0;border-radius:999px;color:#fff;font:inherit;font-weight:650;padding:16px;margin-top:8px;
+background:linear-gradient(180deg,var(--ac2),var(--ac));box-shadow:0 10px 26px color-mix(in srgb,var(--ac) 40%,transparent),inset 0 1px 0 rgba(255,255,255,.55)}
+.btn.sec{color:var(--tx);background:var(--glass2);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:var(--sh),inset 0 1px 0 var(--edge)}
+.btn.sm{width:auto;padding:9px 16px;font-size:15px}.btn.bad{color:var(--bad)}
+.opt{display:block;width:100%;text-align:left;color:var(--tx);font:inherit;border-radius:22px;padding:14px 16px;margin-bottom:10px}
+.opt.on{box-shadow:var(--sh),inset 0 0 0 2px var(--ac),inset 0 1px 0 var(--edge)}.opt b{display:block}.opt span{font-size:14px;color:var(--mut)}
+.set{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}.set input{width:80px;text-align:center}
+.ed,.lbl{display:grid;grid-template-columns:1fr 52px 70px 52px 32px;gap:6px}.ed{margin-bottom:6px}.ed input{padding:9px 6px;width:100%;font-size:15px}
+.lbl{font-size:11px;color:var(--mut);padding:0 4px}
+.x{border:0;background:none;color:var(--bad);font-size:22px}
+.ok{color:var(--ac)}.no{color:var(--bad)}
+.stat{font-size:12px;color:var(--mut);text-align:center;margin-top:14px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.err{color:var(--bad)}.note{color:var(--ac)}
+/* day picker: a glass segmented control */
+.days{display:flex;gap:2px;padding:4px;border-radius:999px;margin:0 0 14px;overflow-x:auto;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.dp{flex:1 0 auto;border:0;background:none;color:var(--tx);font:inherit;font-size:15px;font-weight:550;padding:9px 14px;border-radius:999px;transition:background .25s}
+.dp.on{background:var(--glass2);box-shadow:0 2px 10px rgba(0,0,0,.08),inset 0 1px 0 var(--edge);color:var(--ac);font-weight:650}
+/* floating tab bar */
+.tb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:10;display:flex;gap:2px;padding:6px;border-radius:999px;width:min(92vw,420px)}
+.ti{flex:1;border:0;background:none;color:var(--mut);font:inherit;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:999px;transition:background .3s,color .3s}
+.tb:empty{display:none}
+.ti svg{width:24px;height:24px}
+.ti.on{color:var(--ac);background:var(--glass2);box-shadow:inset 0 1px 0 var(--edge),0 2px 10px rgba(0,0,0,.08)}
+.auth input{width:100%;margin-top:10px;padding:13px 16px;border-radius:999px}
+.err{font-size:14px;margin-top:8px;min-height:1em}.note{font-size:14px;margin-top:8px}
+</style></head><body>
+<div class="top"><h1 id="ttl">Lift Log</h1><button class="mb" id="mb" aria-label="Menu">☰</button></div>
+<div id="menu" class="menu" hidden></div>
+<div id="main"></div>
+<nav class="tb" id="tb"></nav>
+<div class="stat" id="stat"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<script type="module">
+/* ---------- defaults ---------- */
+const rid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const DEF_RAW=[
+{n:"Upper A",e:[["Bench or DB press",3,"5-8",5],["Row",3,"6-10",5],["Overhead press",3,"6-8",5],["Pulldown / pull-ups",3,"8-10",5],["Biceps curl",2,"10-12",2.5],["Triceps pushdown",2,"10-12",2.5]]},
+{n:"Lower A",e:[["Squat or leg press",3,"5-8",10],["Romanian deadlift",3,"6-8",10],["Split squat / lunge",2,"8-10",5],["Leg curl",2,"10-12",5],["Standing calf raise",3,"10-15",5]]},
+{n:"Upper B",e:[["Incline DB press",3,"8-12",5],["Cable / seated row",3,"8-12",5],["Lateral raise",3,"12-15",2.5],["Pulldown (new grip)",3,"8-12",5],["Rear delt / face pull",2,"12-15",2.5],["Curls",2,"10-15",2.5],["Triceps extension",2,"10-15",2.5]]},
+{n:"Lower B",e:[["Leg press / hack squat",3,"8-12",10],["Hip thrust / deadlift",3,"6-10",10],["Leg extension",2,"10-15",5],["Leg curl",2,"10-15",5],["Seated calf raise",3,"12-15",5]]}];
+const defPlan=()=>({days:DEF_RAW.map(d=>({n:d.n,e:d.e.map(x=>({id:rid(),n:x[0],s:x[1],r:x[2],i:x[3]}))}))});
+const CFG={mode:"double",dl:true,pct:10,miss:2,u:"lb"};
+
+/* ---------- state ---------- */
+let S={plan:defPlan(),cfg:{...CFG},log:[]};
+let D={};                 // drafts for the workout in progress: {dayIndex:{exerciseId:{w,d:[]}}}, kept on this device only
+let tab=0,view="train",menuOpen=false,pendingRender=false;
+let cloud=null;           // Firebase handles when accounts are set up
+let user=null,ready=false,authKnown=false,authMsg="",authNote="",oldLocal=null;
+
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const stat=t=>{$("#stat").textContent=t};
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+/* ---------- data clean-up (also upgrades data from the old version) ---------- */
+function normPlan(p){
+  if(!p||!Array.isArray(p.days)||!p.days.length)return defPlan();
+  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0)}))}))};
+}
+const planNeedsIds=p=>!!(p&&p.days&&p.days.some(d=>(d.e||[]).some(e=>!e.id)));
+function normLog(log){
+  return (Array.isArray(log)?log:[]).map((w,k)=>{
+    const ts=+w.ts||((Date.parse(w.date)||0)+k);
+    return {id:w.id||("imp"+ts+"_"+k),day:String(w.day||"Workout"),ts,
+      ex:(w.ex||[]).map(x=>({...(x.id?{id:x.id}:{}),n:String(x.n||""),w:parseFloat(x.w)||0,t:x.t??null,d:(x.d||[]).map(Boolean)}))};
+  }).sort((a,b)=>a.ts-b.ts);
+}
+
+/* ---------- drafts (per person, per device) ---------- */
+const dKey=()=>"liftlog_draft_"+(user?user.uid:"local");
+const saveDrafts=()=>lsSet(dKey(),D);
+const draft=(id)=>{const t=D[tab]=D[tab]||{};return t[id]=t[id]||{d:[]}};
+
+/* ---------- storage: one API, two back ends ---------- */
+let planTimer;
+function savePlan(){
+  if(cloud){clearTimeout(planTimer);planTimer=setTimeout(()=>{
+    cloud.F.setDoc(cloud.uref,{plan:S.plan,cfg:S.cfg}).catch(e=>stat("Couldn't save plan: "+(e.code||e.message)))},400);}
+  else saveLocal();
+}
+function saveLocal(){lsSet("liftlog",{plan:S.plan,cfg:S.cfg,log:S.log});stat("Saved on this device")}
+function addWorkouts(list){
+  if(cloud){
+    const {F,db,col}=cloud;
+    for(let i=0;i<list.length;i+=400){const b=F.writeBatch(db);
+      list.slice(i,i+400).forEach(w=>{const {id,...rest}=w;b.set(id?F.doc(col,id):F.doc(col),rest)});
+      b.commit().catch(e=>stat("Couldn't save workout: "+(e.code||e.message)));}
+  }else{list.forEach(w=>S.log.push({...w,id:w.id||rid()}));S.log.sort((a,b)=>a.ts-b.ts);saveLocal()}
+}
+function delWorkout(id){
+  if(cloud)cloud.F.deleteDoc(cloud.F.doc(cloud.col,id)).catch(e=>stat("Couldn't delete: "+(e.code||e.message)));
+  else{S.log=S.log.filter(w=>w.id!==id);saveLocal()}
+}
+
+/* ---------- progression ---------- */
+const same=(x,e)=>x.id?x.id===e.id:x.n===e.n;   // old entries have no id, so they match by name
+function last(e){for(let i=S.log.length-1;i>=0;i--){const x=S.log[i].ex.find(z=>same(z,e));if(x)return [x,i]}return null}
+function rng(e){const m=String(e.r).match(/(\d+)\D+(\d+)/);return m?[+m[1],+m[2]]:[parseInt(e.r)||8,parseInt(e.r)||8]}
+const r25=w=>Math.max(0,Math.round(w/2.5)*2.5);
+function sug(e){const c=S.cfg,[lo,hi]=rng(e),dbl=c.mode==="double",base={w:"",t:dbl?lo:null,s:e.s};
+const l=last(e);if(!l||!l[0].w)return {...base,m:"First time: pick a weight that leaves 1-2 reps in the tank"};
+if(c.mode==="off")return {...base,w:l[0].w,t:null,m:`Last: ${l[0].w} ${c.u}`};
+const x=l[0],ok=x.d.length>0&&x.d.every(Boolean),t0=x.t||(dbl?lo:null),n=x.d.length;
+let miss=0;for(let i=l[1];i>=0;i--){const p=S.log[i].ex.find(z=>same(z,e));if(!p)continue;if(p.w===x.w&&!p.d.every(Boolean)&&(p.t||null)===(x.t||null))miss++;else break}
+if(!ok){if(c.dl&&miss>=c.miss){const w=r25(x.w*(1-c.pct/100));return {...base,w,m:`Missed ${miss}× at ${x.w}. Deload to ${w}`}}
+return {...base,w:x.w,t:t0,s:n,m:`Last: ${x.w}${t0?" × "+t0:""}, missed some sets. Repeat`}}
+if(dbl){if(t0<hi)return {...base,w:x.w,t:t0+1,m:`Last: ${x.w} × ${t0} ✓. Add a rep`};return {...base,w:x.w+e.i,t:lo,m:`Hit ${hi} reps ✓. Add ${e.i}, back to ${lo}`}}
+if(c.mode==="sets"){if(n<e.s+2)return {...base,w:x.w,s:n+1,m:`Last: ${x.w} × ${n} sets ✓. Add a set`};return {...base,w:x.w+e.i,m:`Max sets hit ✓. Add ${e.i}, back to ${e.s} sets`}}
+return {...base,w:x.w+e.i,m:`Last: ${x.w} ✓ all sets. Add ${e.i}`}}
+
+/* ---------- views ---------- */
+const fmtDate=ts=>ts>1e11?new Date(ts).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}):"Unknown date";
+
+function importBanner(){
+  if(!oldLocal)return "";
+  return `<div class="card"><div class="nm">Workouts found on this device</div><div class="mut" style="margin:4px 0">${oldLocal.log.length} workout(s) were saved here before you signed in. Add them to your account?</div><div class="btns"><button class="btn sm" id="impl">Import them</button><button class="btn sec sm" id="dis">No thanks</button></div></div>`;
+}
+function train(){
+  if(tab>=S.plan.days.length)tab=0;
+  const d=S.plan.days[tab],dr=D[tab]||{};
+  if(!d.e.length){$("#main").innerHTML=dayPicker()+importBanner()+`<div class="card mut">No exercises on this day yet. Add some in Edit plan.</div>`;return}
+  const h=d.e.map(e=>{const s=sug(e),r=dr[e.id]||{d:[]},wv=r.w!==undefined?r.w:s.w;
+  return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${s.t?s.t+" reps (range "+esc(e.r)+")":esc(e.r)+" reps"}</div></div>
+<input class="w" type="number" inputmode="decimal" step="any" placeholder="${S.cfg.u}" aria-label="Weight for ${esc(e.n)}" value="${esc(wv)}" data-w="${e.id}"></div>
+<div class="hint">${esc(s.m)}</div><div class="sets">${Array.from({length:s.s},(_,j)=>`<button class="chk ${r.d[j]?"on":""}" aria-label="Set ${j+1}" data-id="${e.id}" data-j="${j}">${r.d[j]?"✓":""}</button>`).join("")}</div></div>`}).join("");
+  $("#main").innerHTML=dayPicker()+importBanner()+h+`<button class="btn" id="fin">Finish workout</button>`;
+}
+function hist(){
+  if(!S.log.length){$("#main").innerHTML=importBanner()+`<div class="card mut">No workouts logged yet.</div>`;return}
+  $("#main").innerHTML=importBanner()+S.log.slice().reverse().map(s=>`<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}</div></div>`+
+  s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}</span><span>${x.w||"–"} ${S.cfg.u}${x.t?" × "+x.t:""} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
+  `<button class="btn sec sm" data-del="${esc(s.id)}" style="margin-top:10px">Delete</button></div>`).join("");
+}
+function edit(){
+  const u=S.cfg.u;
+  $("#main").innerHTML=S.plan.days.map((d,a)=>`<div class="card"><input data-dn="${a}" value="${esc(d.n)}" aria-label="Workout name" style="width:100%;font-weight:600;margin-bottom:8px"><div class="lbl"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+${u}</span><span></span></div>`+
+  d.e.map((e,b)=>`<div class="ed"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}" aria-label="Sets"><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}" aria-label="Rep range"><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}" aria-label="Weight increase"><button class="x" data-rm="${a},${b}" aria-label="Remove exercise">×</button></div>`).join("")+
+  `<div class="btns"><button class="btn sec sm" data-add="${a}">+ Add exercise</button>${S.plan.days.length>1?`<button class="btn sec sm bad" data-rmday="${a}">Remove day</button>`:""}</div></div>`).join("")+
+  `<button class="btn sec" id="addday">+ Add workout day</button><button class="btn sec" id="rst">Reset plan to default</button><div class="mut" style="margin:8px 4px">“+${u}” is how much weight is added after you check every set. Renaming an exercise keeps its history. See Settings for how progression works.</div>`;
+}
+function settings(){
+  const c=S.cfg,M=[["double","Double progression","Add reps at the same weight up to the top of the range, then add weight and drop back to the bottom. Great default."],["linear","Linear (add weight)","Complete every set in the rep range and the weight goes up next time."],["sets","Add sets first","Keep the weight and add a set each time (up to 2 extra), then add weight and go back to the base sets."],["off","Manual","No suggestions. Just shows your last weight."]];
+  const acct=cloud?`<div class="card"><div class="nm">Account</div><div class="mut" style="margin:4px 0 8px">Signed in as ${esc(user.email)}. Your log syncs to every device you sign in on. Other people's logs are separate.</div><button class="btn sec sm" id="so">Sign out</button></div>`
+    :`<div class="card"><div class="nm">Account</div><div class="mut" style="margin-top:4px">Accounts aren't set up, so your log is saved on this device only. See the README to turn on sign-in and sync.</div></div>`;
+  $("#main").innerHTML=acct+`<div class="mut" style="margin:0 4px 8px">Progression style</div>`+M.map(m=>`<button class="opt ${c.mode===m[0]?"on":""}" data-mode="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span></button>`).join("")+
+  `<div class="card"><div class="set"><span>Deload when stuck</span><button class="btn sec sm" data-dl="1">${c.dl?"On":"Off"}</button></div><div class="set"><span>Misses in a row before deload</span><input type="number" inputmode="numeric" data-cfg="miss" value="${c.miss}"></div><div class="set"><span>Deload amount (%)</span><input type="number" inputmode="decimal" data-cfg="pct" value="${c.pct}"></div><div class="set"><span>Units</span><button class="btn sec sm" data-u="1">${c.u}</button></div><div class="mut">Switching units changes the label only. It doesn't convert weights you've already logged.</div></div>`+
+  `<div class="card"><div class="nm">Backup</div><div class="mut" style="margin:4px 0">Download a copy of your plan and log, or load one back in. Also accepts lift-log-data.json from the old GitHub sync.</div><div class="btns"><button class="btn sec sm" id="exp">Export backup</button><button class="btn sec sm" id="imp">Import backup</button></div></div>`+
+  `<div class="mut" style="margin:0 4px">Double progression example: 5 reps, then 6, 7, 8, then add weight and start at 5 again. The range comes from each exercise's reps in Edit plan.</div>`;
+}
+function login(){
+  $("#main").innerHTML=`<form class="card auth" id="auth"><div class="nm">Sign in to Lift Log</div><div class="mut">Each person gets their own private log. Sign in with the same email on every device and your data follows you.</div>
+<input id="em" type="email" autocomplete="username" placeholder="Email" required>
+<input id="pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" required minlength="6">
+<button class="btn" type="submit">Sign in</button><button class="btn sec" type="button" id="su">Create account</button>
+<div class="btns"><button class="btn sec sm" type="button" id="fp">Forgot password?</button></div>
+<div class="err">${esc(authMsg)}</div><div class="note">${esc(authNote)}</div></form>`;
+}
+function render(){
+  pendingRender=false;$("#tb").innerHTML="";
+  const locked=cloud===null&&window.__needAuth;   // accounts configured but not signed in
+  $("#mb").hidden=!!locked||(cloud&&!ready);
+  const mn=$("#menu");mn.hidden=!menuOpen||locked;
+  mn.innerHTML=menuOpen&&!locked?S.plan.days.map((d,i)=>`<button class="mi ${view==="train"&&tab===i?"on":""}" data-t="${i}">${esc(d.n)}</button>`).join("")+`<div class="sep"></div>`+[["hist","History"],["edit","Edit plan"],["set","Settings"]].map(m=>`<button class="mi ${view===m[0]?"on":""}" data-v="${m[0]}">${m[1]}</button>`).join(""):"";
+  if(locked&&!authKnown){$("#ttl").textContent="Lift Log";$("#main").innerHTML=`<div class="card mut">Connecting…</div>`;return}
+  if(locked){$("#ttl").textContent="Lift Log";login();return}
+  if(cloud&&!ready){$("#ttl").textContent="Lift Log";$("#main").innerHTML=`<div class="card mut">Loading your data… (the first sign-in on a device needs internet)</div>`;return}
+  if(tab>=S.plan.days.length)tab=0;
+  $("#ttl").textContent=view==="train"?"Workout":{hist:"History",edit:"Edit plan",set:"Settings"}[view];
+  tabBar();
+  view==="train"?train():view==="hist"?hist():view==="edit"?edit():settings();
+}
+// Don't redraw while someone is typing; wait until they leave the field.
+function rerender(){const a=document.activeElement;if(a&&a.tagName==="INPUT"&&$("#main").contains(a)){pendingRender=true;return}render()}
+document.addEventListener("focusout",()=>{if(pendingRender)setTimeout(()=>{const a=document.activeElement;if(pendingRender&&!(a&&a.tagName==="INPUT"))render()},250)});
+
+
+const ICONS={"train": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12\"/></svg>", "hist": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>", "edit": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01\"/></svg>", "set": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1\"/></svg>"};
+function dayPicker(){return `<div class="days">${S.plan.days.map((d,i)=>`<button class="dp ${tab===i?"on":""}" data-t="${i}">${esc(d.n)}</button>`).join("")}</div>`}
+function tabBar(){$("#tb").innerHTML=[["train","Workout"],["hist","History"],["edit","Plan"],["set","Settings"]].map(([v,l])=>`<button class="ti ${view===v?"on":""}" data-v="${v}">${ICONS[v]}${l}</button>`).join("")}
+
+/* ---------- backup ---------- */
+function exportBackup(){
+  const blob=new Blob([JSON.stringify({plan:S.plan,cfg:S.cfg,log:S.log},null,1)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="lift-log-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function importData(v,askPlan){
+  if(!v||typeof v!=="object"){alert("That file isn't a Lift Log backup.");return}
+  const have=new Set(S.log.map(w=>w.id)),add=normLog(v.log).filter(w=>!have.has(w.id));
+  if(v.plan&&(!askPlan||confirm("Also replace your current plan and settings with the ones in the backup?"))){S.plan=normPlan(v.plan);S.cfg={...CFG,...v.cfg};D={};saveDrafts();savePlan()}
+  if(add.length)addWorkouts(add);
+  stat(add.length?`Imported ${add.length} workout(s)`:"No new workouts to import");
+  render();
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click",ev=>{
+  if(menuOpen&&!ev.target.closest("#menu,#mb")){menuOpen=false;render();return}
+  const t=ev.target.closest("button");if(!t)return;const B=t.dataset;
+  if(t.id==="mb"){menuOpen=!menuOpen}
+  else if(B.t!==undefined){view="train";tab=+B.t;menuOpen=false;scrollTo(0,0)}
+  else if(B.v){view=B.v;menuOpen=false;scrollTo(0,0)}
+  else if(B.mode){S.cfg.mode=B.mode;savePlan()}
+  else if(B.dl){S.cfg.dl=!S.cfg.dl;savePlan()}
+  else if(B.u){S.cfg.u=S.cfg.u==="lb"?"kg":"lb";savePlan()}
+  else if(B.j!==undefined){const r=draft(B.id);r.d[+B.j]=!r.d[+B.j];t.classList.toggle("on",r.d[+B.j]);t.textContent=r.d[+B.j]?"✓":"";saveDrafts();return}
+  else if(t.id==="fin"){
+    const d=S.plan.days[tab],dr=D[tab]||{};
+    const ex=d.e.map(e=>{const r=dr[e.id]||{},q=sug(e);return {id:e.id,n:e.n,w:parseFloat(r.w!==undefined?r.w:q.w)||0,t:q.t??null,d:Array.from({length:q.s},(_,j)=>!!(r.d&&r.d[j]))}});
+    if(!ex.some(x=>x.d.some(Boolean))&&!confirm("No sets are checked. Log this workout anyway?"))return;
+    addWorkouts([{day:d.n,ts:Date.now(),ex}]);delete D[tab];saveDrafts();view="hist";scrollTo(0,0)}
+  else if(B.del!==undefined){if(!confirm("Delete this workout?"))return;delWorkout(B.del)}
+  else if(B.rm){const [a,b]=B.rm.split(",").map(Number),e=S.plan.days[a].e[b];if(!confirm(`Remove “${e.n}” from ${S.plan.days[a].n}? Logged history stays.`))return;S.plan.days[a].e.splice(b,1);savePlan()}
+  else if(B.add!==undefined){S.plan.days[+B.add].e.push({id:rid(),n:"New exercise",s:3,r:"8-12",i:S.cfg.u==="kg"?2.5:5});savePlan()}
+  else if(B.rmday!==undefined){const a=+B.rmday;if(!confirm(`Remove the whole “${S.plan.days[a].n}” day? Logged history stays.`))return;S.plan.days.splice(a,1);D={};saveDrafts();tab=0;savePlan()}
+  else if(t.id==="addday"){S.plan.days.push({n:"New day",e:[]});savePlan()}
+  else if(t.id==="rst"){if(!confirm("Reset all exercises to the default plan? Your log stays."))return;S.plan=defPlan();D={};saveDrafts();savePlan()}
+  else if(t.id==="exp"){exportBackup();return}
+  else if(t.id==="imp"){$("#file").click();return}
+  else if(t.id==="impl"){const v=oldLocal;oldLocal=null;lsSet("liftlog_imported_"+user.uid,true);importData(v,true);return}
+  else if(t.id==="dis"){oldLocal=null;lsSet("liftlog_imported_"+user.uid,true)}
+  else if(t.id==="so"){if(!confirm("Sign out on this device?"))return;cloud.signOut();return}
+  else if(t.id==="su"){authAction("signup");return}
+  else if(t.id==="fp"){authAction("reset");return}
+  else return;
+  render();
+});
+document.addEventListener("submit",ev=>{if(ev.target.id==="auth"){ev.preventDefault();authAction("signin")}});
+document.addEventListener("input",ev=>{const i=ev.target;if(i.dataset.w){draft(i.dataset.w).w=i.value;saveDrafts()}});
+document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
+  if(i.id==="file"){const f=i.files[0];i.value="";if(!f)return;f.text().then(t=>{let v;try{v=JSON.parse(t)}catch(e){alert("That file isn't valid JSON.");return}importData(v,true)});return}
+  if(B.dn!==undefined){S.plan.days[+B.dn].n=i.value.trim()||"Workout";savePlan()}
+  else if(B.f){const e=S.plan.days[+B.a].e[+B.b];e[B.f]=B.f==="n"||B.f==="r"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan()}
+  else if(B.cfg){S.cfg[B.cfg]=Math.max(1,parseFloat(i.value)||1);savePlan()}
+});
+
+/* ---------- start-up ---------- */
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+let FB={};try{FB=(await import("./firebase-config.js")).default||{}}catch(e){}
+if(!(FB.apiKey&&FB.projectId)){
+  // No accounts configured: everything stays in this browser (works with data from the old version too).
+  const v=lsGet("liftlog")||{};
+  S={plan:normPlan(v.plan),cfg:{...CFG,...v.cfg},log:normLog(v.log)};
+  D=lsGet(dKey())||{};
+  render();
+  if(planNeedsIds(v.plan)||(v.log||[]).some(w=>!w.id||!w.ts))saveLocal();else stat("Saved on this device only");
+}else{
+  window.__needAuth=true;render();stat("Connecting…");
+  try{await startFirebase()}catch(e){stat("Couldn't load sign-in. Check your connection and reload.");console.error(e)}
+}
+
+async function startFirebase(){
+  const U="https://www.gstatic.com/firebasejs/10.12.2/";
+  const [App,Auth,Fs]=await Promise.all([import(U+"firebase-app.js"),import(U+"firebase-auth.js"),import(U+"firebase-firestore.js")]);
+  const app=App.initializeApp(FB),auth=Auth.getAuth(app);
+  let db;
+  try{db=Fs.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:Fs.persistentLocalCache({tabManager:Fs.persistentMultipleTabManager()})})}
+  catch(e){db=Fs.getFirestore(app)}
+  window.__auth={auth,Auth};
+  let unsub=[];
+  Auth.onAuthStateChanged(auth,u=>{
+    authKnown=true;unsub.forEach(f=>f());unsub=[];cloud=null;ready=false;user=u;
+    S={plan:defPlan(),cfg:{...CFG},log:[]};D=lsGet(dKey())||{};view="train";tab=0;menuOpen=false;
+    if(!u){stat("");render();return}
+    authMsg=authNote="";
+    const uref=Fs.doc(db,"users",u.uid),col=Fs.collection(db,"users",u.uid,"workouts");
+    cloud={F:Fs,db,uref,col,signOut:()=>Auth.signOut(auth)};
+    const old=lsGet("liftlog");
+    oldLocal=old&&Array.isArray(old.log)&&old.log.length&&!lsGet("liftlog_imported_"+u.uid)?old:null;
+    let gotPlan=false,gotLog=false;
+    const check=()=>{if(gotPlan&&gotLog&&!ready){ready=true;render()}else rerender()};
+    unsub.push(Fs.onSnapshot(uref,snap=>{
+      if(!snap.exists()){
+        if(snap.metadata.fromCache)return;            // wait for the server before creating anything
+        Fs.setDoc(uref,{plan:S.plan,cfg:S.cfg});return;  // first sign-in: start with the default plan
+      }
+      const v=snap.data();S.plan=normPlan(v.plan);S.cfg={...CFG,...v.cfg};
+      if(planNeedsIds(v.plan))savePlan();
+      gotPlan=true;check();
+    },e=>stat("Sync error: "+(e.code||e.message))));
+    unsub.push(Fs.onSnapshot(Fs.query(col,Fs.orderBy("ts")),{includeMetadataChanges:true},snap=>{
+      S.log=snap.docs.map(d=>({...d.data(),id:d.id}));
+      const m=snap.metadata;
+      stat(m.hasPendingWrites?(navigator.onLine?"Saving…":"Offline: changes will sync when you're back online"):m.fromCache?"Offline: showing your last synced data":"Synced · "+u.email);
+      gotLog=true;check();
+    },e=>stat("Sync error: "+(e.code||e.message))));
+  });
+}
+
+const AUTH_ERR={"auth/invalid-credential":"Wrong email or password.","auth/wrong-password":"Wrong email or password.","auth/user-not-found":"No account with that email. Tap Create account.","auth/email-already-in-use":"That email already has an account. Tap Sign in.","auth/weak-password":"Password needs at least 6 characters.","auth/invalid-email":"That email doesn't look right.","auth/missing-password":"Enter a password.","auth/too-many-requests":"Too many tries. Wait a minute and try again.","auth/network-request-failed":"No internet connection.","auth/operation-not-allowed":"Email sign-in isn't turned on in Firebase yet (see README)."};
+async function authAction(kind){
+  const {auth,Auth}=window.__auth||{};if(!auth)return;
+  const em=$("#em").value.trim(),pw=$("#pw").value;authMsg=authNote="";
+  try{
+    if(kind==="reset"){if(!em){authMsg="Type your email first, then tap Forgot password.";}else{await Auth.sendPasswordResetEmail(auth,em);authNote="If that email has an account, a reset link is on its way. Check your spam folder too."}}
+    else if(kind==="signup")await Auth.createUserWithEmailAndPassword(auth,em,pw);
+    else await Auth.signInWithEmailAndPassword(auth,em,pw);
+  }catch(e){authMsg=AUTH_ERR[e.code]||("Sign-in failed: "+(e.code||e.message))}
+  if(!user){login();$("#em").value=em}
+}
+</script></body></html>
