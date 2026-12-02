@@ -72,6 +72,11 @@ background:linear-gradient(180deg,var(--ac2),var(--ac));box-shadow:0 10px 26px c
 .tb:empty{display:none}
 .row>div:first-child{flex:1;min-width:0}
 .tms{flex:0 0 auto}.nw{white-space:nowrap}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:20;padding:12px 20px;border-radius:999px;font-weight:650;white-space:nowrap;background:color-mix(in srgb,var(--base) 78%,transparent);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:var(--sh),inset 0 1px 0 var(--edge);animation:drop .4s cubic-bezier(.3,1.5,.5,1)}
+.toast[hidden]{display:none}
+@keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
+.pb{display:inline-block;font-size:11px;font-weight:650;color:#9a6700;background:rgba(255,196,0,.22);padding:2px 7px;border-radius:999px;margin-left:4px;white-space:nowrap}
+@media(prefers-color-scheme:dark){.pb{color:#ffd666;background:rgba(255,196,0,.16)}}
 .tm{border:0;font:inherit;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ac);padding:9px 12px;border-radius:999px;
 background:var(--glass2);box-shadow:inset 0 1px 0 var(--edge),0 2px 10px rgba(0,0,0,.08);white-space:nowrap}
 .tm.go{color:#fff;background:linear-gradient(180deg,var(--ac2),var(--ac));animation:pulse 1s ease-in-out infinite}
@@ -85,6 +90,7 @@ background:var(--glass2);box-shadow:inset 0 1px 0 var(--edge),0 2px 10px rgba(0,
 <div id="menu" class="menu" hidden></div>
 <div id="main"></div>
 <nav class="tb" id="tb"></nav>
+<div class="toast" id="toast" role="status" hidden></div>
 <div class="stat" id="stat"></div>
 <input type="file" id="file" accept="application/json,.json" hidden>
 <script type="module">
@@ -121,7 +127,7 @@ function normLog(log){
   return (Array.isArray(log)?log:[]).map((w,k)=>{
     const ts=+w.ts||((Date.parse(w.date)||0)+k);
     return {id:w.id||("imp"+ts+"_"+k),day:String(w.day||"Workout"),ts,
-      ex:(w.ex||[]).map(x=>({...(x.id?{id:x.id}:{}),n:String(x.n||""),w:parseFloat(x.w)||0,t:x.t??null,d:(x.d||[]).map(Boolean)}))};
+      ex:(w.ex||[]).map(x=>({...(x.id?{id:x.id}:{}),n:String(x.n||""),w:parseFloat(x.w)||0,t:x.t??null,d:(x.d||[]).map(Boolean),...(x.pr?{pr:true}:{})}))};
   }).sort((a,b)=>a.ts-b.ts);
 }
 
@@ -187,7 +193,7 @@ function train(){
 function hist(){
   if(!S.log.length){$("#main").innerHTML=importBanner()+`<div class="card mut">No workouts logged yet.</div>`;return}
   $("#main").innerHTML=importBanner()+S.log.slice().reverse().map(s=>`<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}</div></div>`+
-  s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}</span><span>${x.w||"–"} ${S.cfg.u}${x.t?" × "+x.t:""} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
+  s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}${x.pr?` <span class="pb">🏆 New best</span>`:""}</span><span>${x.w||"–"} ${S.cfg.u}${x.t?" × "+x.t:""} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
   `<button class="btn sec sm" data-del="${esc(s.id)}" style="margin-top:10px">Delete</button></div>`).join("");
 }
 function edit(){
@@ -225,7 +231,7 @@ function render(){
   if(cloud&&!ready){$("#ttl").textContent="Lift Log";$("#main").innerHTML=`<div class="card mut">Loading your data… (the first sign-in on a device needs internet)</div>`;return}
   if(tab>=S.plan.days.length)tab=0;
   $("#ttl").textContent=view==="train"?"Workout":{hist:"History",edit:"Edit plan",set:"Settings"}[view];
-  tabBar();
+  tabBar();syncWake();
   view==="train"?train():view==="hist"?hist():view==="edit"?edit():settings();
 }
 // Don't redraw while someone is typing; wait until they leave the field.
@@ -236,6 +242,38 @@ document.addEventListener("focusout",()=>{if(pendingRender)setTimeout(()=>{const
 const ICONS={"train": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12\"/></svg>", "hist": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>", "edit": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01\"/></svg>", "set": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1\"/></svg>"};
 function dayPicker(){return `<div class="days">${S.plan.days.map((d,i)=>`<button class="dp ${tab===i?"on":""}" data-t="${i}">${esc(d.n)}</button>`).join("")}</div>`}
 function tabBar(){$("#tb").innerHTML=[["train","Workout"],["hist","History"],["edit","Plan"],["set","Settings"]].map(([v,l])=>`<button class="ti ${view===v?"on":""}" data-v="${v}">${ICONS[v]}${l}</button>`).join("")}
+
+/* ---------- next workout ---------- */
+// A day with ticked sets (workout in progress) wins; otherwise the day after the last one you logged.
+function nextDay(){
+  const n=S.plan.days.length;
+  for(let i=0;i<n;i++){const t=D[i];if(t&&Object.values(t).some(r=>r.d&&r.d.some(Boolean)))return i}
+  const l=S.log[S.log.length-1];if(!l)return 0;
+  const i=S.plan.days.findIndex(d=>d.n===l.day);return i<0?0:(i+1)%n;
+}
+
+/* ---------- personal bests ---------- */
+// A best = heavier than ever before, or more reps at your heaviest weight. Needs at least one completed set.
+function isPB(x,e){
+  if(!x.w||!x.d.some(Boolean))return false;
+  let bw=0,bt=0,seen=false;
+  for(const w of S.log)for(const p of w.ex){if(!same(p,e)||!p.w||!p.d.some(Boolean))continue;seen=true;
+    if(p.w>bw){bw=p.w;bt=p.t||0}else if(p.w===bw)bt=Math.max(bt,p.t||0)}
+  return seen&&(x.w>bw||(x.w===bw&&(x.t||0)>bt));
+}
+
+let toastT;function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},3500)}
+
+/* ---------- keep the screen on during a workout ---------- */
+let wake=null;
+async function syncWake(){
+  const on=view==="train"&&document.visibilityState==="visible"&&D[tab]&&Object.values(D[tab]).some(r=>r.d&&r.d.some(Boolean));
+  try{
+    if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}
+    else if(!on&&wake){const w=wake;wake=null;await w.release()}
+  }catch(e){wake=null}
+}
+document.addEventListener("visibilitychange",syncWake);
 
 /* ---------- rest timer ---------- */
 let RT=lsGet("liftlog_timer"),actx=null;   // {id, end, done}
@@ -290,13 +328,16 @@ document.addEventListener("click",ev=>{
   else if(B.dl){S.cfg.dl=!S.cfg.dl;savePlan()}
   else if(B.snd){S.cfg.snd=!S.cfg.snd;savePlan()}
   else if(B.u){S.cfg.u=S.cfg.u==="lb"?"kg":"lb";savePlan()}
-  else if(B.j!==undefined){const r=draft(B.id);r.d[+B.j]=!r.d[+B.j];t.classList.toggle("on",r.d[+B.j]);t.textContent=r.d[+B.j]?"✓":"";saveDrafts();if(r.d[+B.j])startRest(B.id);return}
+  else if(B.j!==undefined){const r=draft(B.id);r.d[+B.j]=!r.d[+B.j];t.classList.toggle("on",r.d[+B.j]);t.textContent=r.d[+B.j]?"✓":"";saveDrafts();if(r.d[+B.j])startRest(B.id);syncWake();return}
   else if(B.tm){stopRest();return}
   else if(t.id==="fin"){stopRest();
     const d=S.plan.days[tab],dr=D[tab]||{};
     const ex=d.e.map(e=>{const r=dr[e.id]||{},q=sug(e);return {id:e.id,n:e.n,w:parseFloat(r.w!==undefined?r.w:q.w)||0,t:q.t??null,d:Array.from({length:q.s},(_,j)=>!!(r.d&&r.d[j]))}});
     if(!ex.some(x=>x.d.some(Boolean))&&!confirm("No sets are checked. Log this workout anyway?"))return;
-    addWorkouts([{day:d.n,ts:Date.now(),ex}]);delete D[tab];saveDrafts();view="hist";scrollTo(0,0)}
+    const pbs=ex.filter((x,k)=>isPB(x,d.e[k]));pbs.forEach(x=>x.pr=true);
+    addWorkouts([{day:d.n,ts:Date.now(),ex}]);delete D[tab];saveDrafts();
+    tab=(tab+1)%S.plan.days.length;view="hist";scrollTo(0,0);
+    if(pbs.length)toast(`🏆 ${pbs.length} new personal best${pbs.length>1?"s":""}!`)}
   else if(B.del!==undefined){if(!confirm("Delete this workout?"))return;delWorkout(B.del)}
   else if(B.rm){const [a,b]=B.rm.split(",").map(Number),e=S.plan.days[a].e[b];if(!confirm(`Remove “${e.n}” from ${S.plan.days[a].n}? Logged history stays.`))return;S.plan.days[a].e.splice(b,1);savePlan()}
   else if(B.add!==undefined){S.plan.days[+B.add].e.push({id:rid(),n:"New exercise",s:3,r:"8-12",i:S.cfg.u==="kg"?2.5:5});savePlan()}
@@ -330,7 +371,7 @@ if(!(FB.apiKey&&FB.projectId)){
   // No accounts configured: everything stays in this browser (works with data from the old version too).
   const v=lsGet("liftlog")||{};
   S={plan:normPlan(v.plan),cfg:{...CFG,...v.cfg},log:normLog(v.log)};
-  D=lsGet(dKey())||{};
+  D=lsGet(dKey())||{};tab=nextDay();
   render();
   if(!v.plan||planNeedsIds(v.plan)||(v.log||[]).some(w=>!w.id||!w.ts))saveLocal();else stat("Saved on this device only");
 }else{
@@ -357,7 +398,7 @@ async function startFirebase(){
     const old=lsGet("liftlog");
     oldLocal=old&&Array.isArray(old.log)&&old.log.length&&!lsGet("liftlog_imported_"+u.uid)?old:null;
     let gotPlan=false,gotLog=false;
-    const check=()=>{if(gotPlan&&gotLog&&!ready){ready=true;render()}else rerender()};
+    const check=()=>{if(gotPlan&&gotLog&&!ready){ready=true;tab=nextDay();render()}else rerender()};
     unsub.push(Fs.onSnapshot(uref,snap=>{
       if(!snap.exists()){
         if(snap.metadata.fromCache)return;            // wait for the server before creating anything
