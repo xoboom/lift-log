@@ -133,7 +133,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* ---------- data clean-up (also upgrades data from the old version) ---------- */
 function normPlan(p){
   if(!p||!Array.isArray(p.days)||!p.days.length)return defPlan();
-  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m?{m:String(e.m)}:{})}))}))};
+  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m&&e.m!==guessMuscle(String(e.n??""))?{m:String(e.m)}:{})}))}))};
 }
 const planNeedsIds=p=>!!(p&&p.days&&p.days.some(d=>(d.e||[]).some(e=>!e.id)));
 function normLog(log){
@@ -214,7 +214,7 @@ function hist(){
 function edit(){
   const u=S.cfg.u;
   $("#main").innerHTML=S.plan.days.map((d,a)=>`<div class="card"><input data-dn="${a}" value="${esc(d.n)}" aria-label="Workout name" style="width:100%;font-weight:600;margin-bottom:8px"><div class="lbl"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+${u}</span><span></span></div>`+
-  d.e.map((e,b)=>`<div class="ed"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}" aria-label="Sets"><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}" aria-label="Rep range"><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}" aria-label="Weight increase"><button class="x" data-rm="${a},${b}" aria-label="Remove exercise">×</button></div><div class="mus">Muscle <select data-f="m" data-a="${a}" data-b="${b}" aria-label="Muscle group for ${esc(e.n)}">${MUS.map(m=>`<option ${m===(e.m||guessMuscle(e.n))?"selected":""}>${m}</option>`).join("")}</select></div>`).join("")+
+  d.e.map((e,b)=>`<div class="ed"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}" aria-label="Sets"><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}" aria-label="Rep range"><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}" aria-label="Weight increase"><button class="x" data-rm="${a},${b}" aria-label="Remove exercise">×</button></div><div class="mus">Muscle <select data-f="m" data-a="${a}" data-b="${b}" aria-label="Muscle group for ${esc(e.n)}"><option value="" ${e.m?"":"selected"}>Auto · ${guessMuscle(e.n)}</option>${MUS.map(m=>`<option ${m===e.m?"selected":""}>${m}</option>`).join("")}</select></div>`).join("")+
   `<div class="btns"><button class="btn sec sm" data-add="${a}">+ Add exercise</button>${S.plan.days.length>1?`<button class="btn sec sm bad" data-rmday="${a}">Remove day</button>`:""}</div></div>`).join("")+
   `<button class="btn sec" id="addday">+ Add workout day</button><button class="btn sec" id="rst">Reset plan to default</button><div class="mut" style="margin:8px 4px">“+${u}” is how much weight is added after you check every set. Renaming an exercise keeps its history. See Settings for how progression works.</div>`;
 }
@@ -263,10 +263,17 @@ function tabBar(){$("#tb").innerHTML=[["train","Workout"],["hist","History"],["e
 const MUS=["Chest","Back","Shoulders","Biceps","Triceps","Quads","Hamstrings","Glutes","Calves","Core","Other"];
 // Best guess from the exercise name; you can change it in Plan.
 function guessMuscle(n){n=n.toLowerCase();
-  const R=[[/calf/,"Calves"],[/hip thrust|glute|kickback|abduct/,"Glutes"],[/leg curl|hamstring|romanian|rdl|deadlift|good morning/,"Hamstrings"],
-  [/squat|leg press|lunge|split|leg extension|hack|step.?up/,"Quads"],[/overhead|shoulder|lateral|rear delt|face pull|ohp|military|arnold|upright/,"Shoulders"],
-  [/tricep|pushdown|skull|close.?grip/,"Triceps"],[/row|pulldown|pull.?up|chin|lat\b|pullover/,"Back"],[/bench|chest|fly|incline|dip|push.?up|pec/,"Chest"],
-  [/curl/,"Biceps"],[/extension/,"Triceps"],[/crunch|plank|\bab|core|leg raise|sit.?up/,"Core"]];
+  const R=[[/calf|calves/,"Calves"],
+  [/tricep|tri ext|skull|push.?down|french press|jm press|overhead extension/,"Triceps"],
+  [/hip thrust|glute|kickback|abduct|bridge|sumo/,"Glutes"],
+  [/leg curl|ham(string)? curl|nordic|hamstring|romanian|rdl|stiff.?leg|deadlift|good ?morning|back extension|hyperextension|reverse hyper/,"Hamstrings"],
+  [/squat|leg press|lunge|split|leg extension|hack|step.?up|sissy|pendulum|belt squat|adduct/,"Quads"],
+  [/overhead|shoulder|lateral|side raise|front raise|rear delt|reverse (pec|fly)|face pull|ohp|military|arnold|upright|landmine press|y.?raise/,"Shoulders"],
+  [/\brows?\b|pulldown|pull.?down|pull.?up|\bchin|\blat\b|lats|pullover|pull.?over|shrug|muscle.?up/,"Back"],
+  [/curl|preacher/,"Biceps"],
+  [/bench|chest|fly|flye|crossover|pec|incline|decline|dip|push.?up|press.?up/,"Chest"],
+  [/extension/,"Triceps"],
+  [/crunch|plank|\babs?\b|core|leg raise|knee raise|sit.?up|russian twist|woodchop|wood chop|pallof|ab wheel|rollout|hollow|dead ?bug|oblique/,"Core"]];
   for(const [r,m] of R)if(r.test(n))return m;return "Other"}
 const planEx=()=>S.plan.days.flatMap(d=>d.e);
 const findEx=x=>planEx().find(e=>same(x,e));
@@ -447,7 +454,9 @@ document.addEventListener("input",ev=>{const i=ev.target;if(i.dataset.w){draft(i
 document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
   if(i.id==="file"){const f=i.files[0];i.value="";if(!f)return;f.text().then(t=>{let v;try{v=JSON.parse(t)}catch(e){alert("That file isn't valid JSON.");return}importData(v,true)});return}
   if(B.dn!==undefined){S.plan.days[+B.dn].n=i.value.trim()||"Workout";savePlan()}
-  else if(B.f){const e=S.plan.days[+B.a].e[+B.b];e[B.f]=B.f==="n"||B.f==="r"||B.f==="m"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan()}
+  else if(B.f==="m"){const e=S.plan.days[+B.a].e[+B.b];if(i.value)e.m=i.value;else delete e.m;savePlan()}
+  else if(B.f){const e=S.plan.days[+B.a].e[+B.b];e[B.f]=B.f==="n"||B.f==="r"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan();
+    if(B.f==="n"){const sel=document.querySelector(`select[data-f="m"][data-a="${B.a}"][data-b="${B.b}"]`);if(sel)sel.options[0].text="Auto · "+guessMuscle(e.n)}}
   else if(B.cfg){const v=parseFloat(i.value);S.cfg[B.cfg]=B.cfg==="rest"?Math.max(0,Math.round(v)||0):Math.max(1,v||1);savePlan()}
 });
 
