@@ -54,6 +54,14 @@ background:linear-gradient(180deg,var(--ac2),var(--ac));box-shadow:0 10px 26px c
 .opt{display:block;width:100%;text-align:left;color:var(--tx);font:inherit;border-radius:22px;padding:14px 16px;margin-bottom:10px}
 .opt.on{box-shadow:var(--sh),inset 0 0 0 2px var(--ac),inset 0 1px 0 var(--edge)}.opt b{display:block}.opt span{font-size:14px;color:var(--mut)}
 .set{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}.set input{width:80px;text-align:center}
+.exr{padding:12px 0;border-top:1px solid color-mix(in srgb,var(--mut) 20%,transparent)}
+.exr:first-of-type{border-top:0}
+.r1{display:flex;align-items:center;gap:6px}.r1 input{flex:1;font-weight:600}
+.r2{display:grid;grid-template-columns:44px 60px 48px 1fr;gap:6px;margin-top:8px}
+.r2 label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mut);min-width:0;text-align:center}.r2 label:last-child{text-align:left;padding-left:4px}
+.r2 input{width:100%;padding:9px 6px;text-align:center;font-size:15px}.r2 select{width:100%;padding:10px 17px 10px 8px;min-width:0;font-size:13px;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;
+background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center}
+.r2 input{padding-left:2px;padding-right:2px}
 .ed,.lbl{display:grid;grid-template-columns:1fr 52px 70px 52px 32px;gap:6px}.ed{margin-bottom:6px}.ed input{padding:9px 6px;width:100%;font-size:15px}
 .lbl{font-size:11px;color:var(--mut);padding:0 4px}
 .x{border:0;background:none;color:var(--bad);font-size:22px}
@@ -140,7 +148,7 @@ function normLog(log){
   return (Array.isArray(log)?log:[]).map((w,k)=>{
     const ts=+w.ts||((Date.parse(w.date)||0)+k);
     return {id:w.id||("imp"+ts+"_"+k),day:String(w.day||"Workout"),ts,
-      ex:(w.ex||[]).map(x=>({...(x.id?{id:x.id}:{}),n:String(x.n||""),w:parseFloat(x.w)||0,t:x.t??null,d:(x.d||[]).map(Boolean),...(x.pr?{pr:true}:{})}))};
+      ex:(w.ex||[]).map(x=>({...(x.id?{id:x.id}:{}),n:String(x.n||""),w:parseFloat(x.w)||0,t:x.t??null,d:(x.d||[]).map(Boolean),...(x.pr?{pr:true}:{}),...(x.m?{m:String(x.m)}:{}),...(x.r?{r:String(x.r)}:{})}))};
   }).sort((a,b)=>a.ts-b.ts);
 }
 
@@ -213,10 +221,11 @@ function hist(){
 }
 function edit(){
   const u=S.cfg.u;
-  $("#main").innerHTML=S.plan.days.map((d,a)=>`<div class="card"><input data-dn="${a}" value="${esc(d.n)}" aria-label="Workout name" style="width:100%;font-weight:600;margin-bottom:8px"><div class="lbl"><span>Exercise</span><span>Sets</span><span>Reps</span><span>+${u}</span><span></span></div>`+
-  d.e.map((e,b)=>`<div class="ed"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}" aria-label="Sets"><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}" aria-label="Rep range"><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}" aria-label="Weight increase"><button class="x" data-rm="${a},${b}" aria-label="Remove exercise">×</button></div><div class="mus">Muscle <select data-f="m" data-a="${a}" data-b="${b}" aria-label="Muscle group for ${esc(e.n)}"><option value="" ${e.m?"":"selected"}>Auto · ${guessMuscle(e.n)}</option>${MUS.map(m=>`<option ${m===e.m?"selected":""}>${m}</option>`).join("")}</select></div>`).join("")+
+  $("#main").innerHTML=planMuscles()+S.plan.days.map((d,a)=>`<div class="card"><input data-dn="${a}" value="${esc(d.n)}" aria-label="Workout name" style="width:100%;font-weight:650;font-size:18px;margin-bottom:4px">`+
+  d.e.map((e,b)=>`<div class="exr"><div class="r1"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><button class="x" data-rm="${a},${b}" aria-label="Remove ${esc(e.n)}">×</button></div>
+<div class="r2"><label><span>Sets</span><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}"></label><label><span>Reps</span><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}"></label><label><span>+${u}</span><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}"></label><label><span>Muscle</span><select data-f="m" data-a="${a}" data-b="${b}"><option value="" ${e.m?"":"selected"}>Auto · ${guessMuscle(e.n)}</option>${MUS.map(m=>`<option ${m===e.m?"selected":""}>${m}</option>`).join("")}</select></label></div></div>`).join("")+
   `<div class="btns"><button class="btn sec sm" data-add="${a}">+ Add exercise</button>${S.plan.days.length>1?`<button class="btn sec sm bad" data-rmday="${a}">Remove day</button>`:""}</div></div>`).join("")+
-  `<button class="btn sec" id="addday">+ Add workout day</button><button class="btn sec" id="rst">Reset plan to default</button><div class="mut" style="margin:8px 4px">“+${u}” is how much weight is added after you check every set. Renaming an exercise keeps its history. See Settings for how progression works.</div>`;
+  `<button class="btn sec" id="addday">+ Add workout day</button><button class="btn sec" id="rst">Reset plan to default</button><div class="mut" style="margin:8px 4px">“+${u}” is how much weight is added after you check every set. Renaming an exercise keeps its history; to start an exercise fresh, remove it and add a new one. See Settings for how progression works.</div>`;
 }
 function settings(){
   const c=S.cfg,M=[["double","Double progression","Add reps at the same weight up to the top of the range, then add weight and drop back to the bottom. Great default."],["linear","Linear (add weight)","Complete every set in the rep range and the weight goes up next time."],["sets","Add sets first","Keep the weight and add a set each time (up to 2 extra), then add weight and go back to the base sets."],["off","Manual","No suggestions. Just shows your last weight."]];
@@ -270,16 +279,17 @@ function guessMuscle(n){n=n.toLowerCase();
   [/squat|leg press|lunge|split|leg extension|hack|step.?up|sissy|pendulum|belt squat|adduct/,"Quads"],
   [/overhead|shoulder|lateral|side raise|front raise|rear delt|reverse (pec|fly)|face pull|ohp|military|arnold|upright|landmine press|y.?raise/,"Shoulders"],
   [/\brows?\b|pulldown|pull.?down|pull.?up|\bchin|\blat\b|lats|pullover|pull.?over|shrug|muscle.?up/,"Back"],
+  [/crunch|plank|\babs?\b|core|leg raise|knee raise|sit.?up|russian twist|woodchop|wood chop|pallof|ab wheel|rollout|hollow|dead ?bug|oblique/,"Core"],
   [/curl|preacher/,"Biceps"],
-  [/bench|chest|fly|flye|crossover|pec|incline|decline|dip|push.?up|press.?up/,"Chest"],
-  [/extension/,"Triceps"],
-  [/crunch|plank|\babs?\b|core|leg raise|knee raise|sit.?up|russian twist|woodchop|wood chop|pallof|ab wheel|rollout|hollow|dead ?bug|oblique/,"Core"]];
+  [/bench|chest|fly|flye|crossover|pec|incline|decline|dip|push.?up|press.?up|\bpress\b/,"Chest"],
+  [/extension/,"Triceps"]];
   for(const [r,m] of R)if(r.test(n))return m;return "Other"}
 const planEx=()=>S.plan.days.flatMap(d=>d.e);
 const findEx=x=>planEx().find(e=>same(x,e));
-const muscleOf=x=>{const e=findEx(x);return (e&&e.m)||guessMuscle((e||x).n)};
+// The muscle as it was when you logged it. Older entries: use the plan's choice only if the exercise still has the same name.
+const muscleOf=x=>{if(x.m)return x.m;const e=findEx(x);return e&&e.n===x.n?(e.m||guessMuscle(e.n)):guessMuscle(x.n)};
 // Reps: the target you were set (double progression), otherwise the bottom of the exercise's rep range.
-const repsOf=x=>x.t||(()=>{const e=findEx(x);return e?rng(e)[0]:8})();
+const repsOf=x=>x.t||(x.r?rng(x)[0]:(()=>{const e=findEx(x);return e?rng(e)[0]:8})());
 const doneSets=x=>x.d.filter(Boolean).length;
 const volEx=x=>doneSets(x)*repsOf(x)*(x.w||0);
 const volW=w=>w.ex.reduce((a,x)=>a+volEx(x),0);
@@ -290,21 +300,24 @@ const md=ts=>{const d=new Date(ts);return (d.getMonth()+1)+"/"+d.getDate()};
 // bar with rounded top corners only (anchored to the baseline)
 const bar=(x,y,w,h,r)=>{r=Math.min(r,w/2,h);return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`};
 
+// Renaming to what looks like a different exercise (different muscle): offer a fresh history.
+function freshIfDifferent(e,nn){
+  const was=e.n;if(!nn.trim()||nn===was||sameMuscle(nn,was)||!last(e))return;
+  if(confirm(`Start “${nn}” with a fresh history?\n\nIt looks like a different exercise from “${was}”. Tap Cancel if you only renamed it.`)){e.id=rid();delete e.m}
+}
+function refreshPM(){const pm=$("#pm");if(pm)pm.outerHTML=planMuscles()}
+function planMuscles(){
+  const cnt={},src={},n=S.plan.days.length;
+  S.plan.days.forEach(d=>d.e.forEach(e=>{const m=e.m||guessMuscle(e.n);cnt[m]=(cnt[m]||0)+e.s;(src[m]=src[m]||[]).push(`${e.n} ${e.s} (${d.n})`)}));
+  const rows=MUS.filter(m=>(m!=="Core"&&m!=="Other")||cnt[m]);
+  const mx=Math.max(25,...rows.map(m=>cnt[m]||0)),pct=v=>(v/mx*100).toFixed(1)+"%";
+  return `<div class="card" id="pm"><div class="nm">Weekly sets per muscle</div><div class="mut">What this plan gives each muscle if you do all ${n} day${n>1?"s":""} once a week. Shaded zone is the 10–20 target. Tap a muscle to see where its sets come from.</div>`+
+    rows.map(m=>{const v=cnt[m]||0,lab=v<10?"Low":v>20?"High":"✓ Good";
+      return `<div class="ms" data-tip="${esc(m)}: ${v?esc(src[m].join(" · ")):"no exercises"}"><span>${m}</span><svg width="100%" height="14" role="img" aria-label="${m}: ${v} sets a week"><rect x="${pct(10)}" y="0" width="${(10/mx*100).toFixed(1)}%" height="14" rx="3" style="fill:color-mix(in srgb,var(--ac) 14%,transparent)"/>${v?`<rect x="0" y="3" width="${pct(v)}" height="8" rx="4" style="fill:var(--ac)"/>`:""}</svg><span class="n">${v} <span class="mut">${lab}</span></span></div>`}).join("")+
+    `<div class="tip">Compound lifts count toward their main muscle only.</div></div>`;
+}
 function statsView(){
   const u=S.cfg.u,now=Date.now(),wk=7*864e5;
-  // 1) sets per muscle, last 7 days
-  const cnt={};MUS.forEach(m=>cnt[m]=0);
-  const recent=S.log.filter(w=>w.ts>now-wk);
-  recent.forEach(w=>w.ex.forEach(x=>{cnt[muscleOf(x)]+=doneSets(x)}));
-  const inPlan=new Set(planEx().map(e=>e.m||guessMuscle(e.n)));
-  const rows=MUS.filter(m=>inPlan.has(m)||cnt[m]>0);
-  const mx=Math.max(25,...rows.map(m=>cnt[m]));
-  const pct=v=>(v/mx*100).toFixed(1)+"%";
-  const muscles=`<div class="card"><div class="nm">Hard sets per muscle</div><div class="mut">Last 7 days · completed sets · shaded zone is the 10–20 target</div>`+
-    rows.map(m=>{const v=cnt[m],st=v<10?"low":v>20?"high":"ok",lab=st==="low"?"Low":st==="high"?"High":"✓ Good";
-      return `<div class="ms"><span>${m}</span><svg width="100%" height="14" role="img" aria-label="${m}: ${v} sets"><rect x="${pct(10)}" y="0" width="${(10/mx*100).toFixed(1)}%" height="14" rx="3" style="fill:color-mix(in srgb,var(--ac) 14%,transparent)"/>${v?`<rect x="0" y="3" width="${pct(v)}" height="8" rx="4" style="fill:var(--ac)"/>`:""}</svg><span class="n">${v} <span class="mut">${lab}</span></span></div>`}).join("")+
-    `<div class="mut" style="margin-top:6px">Compound lifts count toward their main muscle only. Change an exercise's muscle in Plan.</div></div>`;
-
   // 2) weekly volume, last 8 weeks
   const w0=wkStart(now),weeks=Array.from({length:8},(_,i)=>w0-(7-i)*wk);
   const vol=weeks.map(t=>S.log.filter(w=>wkStart(w.ts)===t).reduce((a,w)=>a+volW(w),0));
@@ -332,7 +345,37 @@ function statsView(){
       const dup=list.filter(q=>q.e.n.trim().toLowerCase()===e.n.trim().toLowerCase()).length>1,dn=dup?(S.plan.days.find(d=>d.e.includes(e))||{}).n:"";
       return `<div class="e1"><div><div style="font-weight:600">${esc(e.n)}${dn?` <span class="mut" style="font-weight:400">· ${esc(dn)}</span>`:""}</div><div class="mut">Best ~${num(best)} ${u}</div></div>${spark(pts)}<div class="v">${num(cur)}<div class="mut ${d>0?"up":d<0?"dn":""}" style="font-weight:500">${d>0?"+":""}${d}</div></div></div>`}).join("")
       :`<div class="mut" style="margin-top:8px">Log a workout to see this.</div>`)+`<div class="tip">Tap a point on a trend line for that day.</div></div>`;
-  return muscles+volume+e1;
+  return volume+e1;
+}
+
+/* ---------- upgrade old log entries ---------- */
+// Workouts logged before exercises had IDs are matched by name, which breaks on rename.
+// Link each one to its exercise (same day first), and save the muscle it counted toward.
+// "Other" means the name wasn't recognised, so it can't prove two exercises are different.
+const sameMuscle=(a,b)=>{const x=guessMuscle(a),y=guessMuscle(b);return x===y||x==="Other"||y==="Other"};
+function upgradeLog(){
+  const changed=[];
+  for(const w of S.log){let ch=false;const day=S.plan.days.find(d=>d.n===w.day);
+    w.ex.forEach((x,k)=>{
+      if(x.m)return;                                   // already upgraded, or logged by this version
+      if(x.id){
+        // Slot was later renamed to a different exercise (different muscle): keep this history separate.
+        const e=planEx().find(e=>e.id===x.id);
+        if(e&&e.n!==x.n&&!sameMuscle(e.n,x.n))x.id=x.id+"-"+guessMuscle(x.n).toLowerCase();
+      }else{
+        // Logged before IDs existed: match by name (same day first), else same position in that day if it's the same muscle.
+        let e=(day&&day.e.find(e=>e.n===x.n))||planEx().find(e=>e.n===x.n);
+        const p=day&&day.e[k];
+        if(!e&&p&&sameMuscle(p.n,x.n)&&!w.ex.some(o=>o!==x&&o.n===p.n))e=p;
+        if(e)x.id=e.id;
+      }
+      x.m=muscleOf(x);ch=true;
+    });
+    if(ch)changed.push(w)}
+  if(!changed.length)return;
+  if(cloud){const {F,db,col}=cloud;for(let i=0;i<changed.length;i+=400){const b=F.writeBatch(db);
+    changed.slice(i,i+400).forEach(w=>{const {id,...rest}=w;b.set(F.doc(col,id),rest)});b.commit().catch(()=>{})}}
+  else saveLocal();
 }
 
 /* ---------- next workout ---------- */
@@ -427,7 +470,7 @@ document.addEventListener("click",ev=>{
   else if(B.tm){stopRest();return}
   else if(t.id==="fin"){stopRest();
     const d=S.plan.days[tab],dr=D[tab]||{};
-    const ex=d.e.map(e=>{const r=dr[e.id]||{},q=sug(e);return {id:e.id,n:e.n,w:parseFloat(r.w!==undefined?r.w:q.w)||0,t:q.t??null,d:Array.from({length:q.s},(_,j)=>!!(r.d&&r.d[j]))}});
+    const ex=d.e.map(e=>{const r=dr[e.id]||{},q=sug(e);return {id:e.id,n:e.n,m:e.m||guessMuscle(e.n),r:e.r,w:parseFloat(r.w!==undefined?r.w:q.w)||0,t:q.t??null,d:Array.from({length:q.s},(_,j)=>!!(r.d&&r.d[j]))}});
     if(!ex.some(x=>x.d.some(Boolean))&&!confirm("No sets are checked. Log this workout anyway?"))return;
     const pbs=ex.filter((x,k)=>isPB(x,d.e[k]));pbs.forEach(x=>x.pr=true);
     addWorkouts([{day:d.n,ts:Date.now(),ex}]);delete D[tab];saveDrafts();
@@ -454,9 +497,9 @@ document.addEventListener("input",ev=>{const i=ev.target;if(i.dataset.w){draft(i
 document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
   if(i.id==="file"){const f=i.files[0];i.value="";if(!f)return;f.text().then(t=>{let v;try{v=JSON.parse(t)}catch(e){alert("That file isn't valid JSON.");return}importData(v,true)});return}
   if(B.dn!==undefined){S.plan.days[+B.dn].n=i.value.trim()||"Workout";savePlan()}
-  else if(B.f==="m"){const e=S.plan.days[+B.a].e[+B.b];if(i.value)e.m=i.value;else delete e.m;savePlan()}
-  else if(B.f){const e=S.plan.days[+B.a].e[+B.b];e[B.f]=B.f==="n"||B.f==="r"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan();
-    if(B.f==="n"){const sel=document.querySelector(`select[data-f="m"][data-a="${B.a}"][data-b="${B.b}"]`);if(sel)sel.options[0].text="Auto · "+guessMuscle(e.n)}}
+  else if(B.f==="m"){const e=S.plan.days[+B.a].e[+B.b];if(i.value)e.m=i.value;else delete e.m;savePlan();refreshPM()}
+  else if(B.f){const e=S.plan.days[+B.a].e[+B.b];if(B.f==="n")freshIfDifferent(e,i.value);e[B.f]=B.f==="n"||B.f==="r"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan();
+    refreshPM();if(B.f==="n"){const sel=document.querySelector(`select[data-f="m"][data-a="${B.a}"][data-b="${B.b}"]`);if(sel)sel.options[0].text="Auto · "+guessMuscle(e.n)}}
   else if(B.cfg){const v=parseFloat(i.value);S.cfg[B.cfg]=B.cfg==="rest"?Math.max(0,Math.round(v)||0):Math.max(1,v||1);savePlan()}
 });
 
@@ -468,7 +511,7 @@ if(!(FB.apiKey&&FB.projectId)){
   // No accounts configured: everything stays in this browser (works with data from the old version too).
   const v=lsGet("liftlog")||{};
   S={plan:normPlan(v.plan),cfg:{...CFG,...v.cfg},log:normLog(v.log)};
-  D=lsGet(dKey())||{};tab=nextDay();
+  D=lsGet(dKey())||{};upgradeLog();tab=nextDay();
   render();
   if(!v.plan||planNeedsIds(v.plan)||(v.log||[]).some(w=>!w.id||!w.ts))saveLocal();else stat("Saved on this device only");
 }else{
@@ -495,7 +538,7 @@ async function startFirebase(){
     const old=lsGet("liftlog");
     oldLocal=old&&Array.isArray(old.log)&&old.log.length&&!lsGet("liftlog_imported_"+u.uid)?old:null;
     let gotPlan=false,gotLog=false;
-    const check=()=>{if(gotPlan&&gotLog&&!ready){ready=true;tab=nextDay();render()}else rerender()};
+    const check=()=>{if(gotPlan&&gotLog&&!ready){ready=true;upgradeLog();tab=nextDay();render()}else rerender()};
     unsub.push(Fs.onSnapshot(uref,snap=>{
       if(!snap.exists()){
         if(snap.metadata.fromCache)return;            // wait for the server before creating anything
