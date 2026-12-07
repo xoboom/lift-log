@@ -53,6 +53,15 @@ background:linear-gradient(180deg,var(--ac2),var(--ac));box-shadow:0 10px 26px c
 .btn.sec{color:var(--tx);background:var(--glass2);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:var(--sh),inset 0 1px 0 var(--edge)}
 .btn.sm{width:auto;padding:9px 16px;font-size:15px}.btn.bad{color:var(--bad)}
 .opt{display:block;width:100%;text-align:left;color:var(--tx);font:inherit;border-radius:22px;padding:14px 16px;margin-bottom:10px}
+ .ex{display:none;margin-top:10px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--tx) 12%,transparent)}
+.opt.on .ex{display:block;animation:exin .25s ease}
+@keyframes exin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.ex .lb{font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin-bottom:6px}
+.steps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px}
+.steps i{font-style:normal;font-size:13px;font-weight:600;padding:4px 8px;border-radius:10px;background:color-mix(in srgb,var(--tx) 7%,transparent);color:var(--tx);white-space:nowrap}
+.steps i.up{background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac)}
+.steps em{font-style:normal;color:var(--mut);font-size:12px;padding:0 2px}
+.opt .ex .note{display:block;margin-top:6px;font-size:13px}
 .opt.on{box-shadow:var(--sh),inset 0 0 0 2px var(--ac),inset 0 1px 0 var(--edge)}.opt b{display:block}.opt span{font-size:14px;color:var(--mut)}
 .set{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}.set input{width:80px;text-align:center}
 .exr{padding:12px 0;border-top:1px solid color-mix(in srgb,var(--mut) 20%,transparent)}
@@ -66,6 +75,11 @@ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 .ed,.lbl{display:grid;grid-template-columns:1fr 52px 70px 52px 32px;gap:6px}.ed{margin-bottom:6px}.ed input{padding:9px 6px;width:100%;font-size:15px}
 .lbl{font-size:11px;color:var(--mut);padding:0 4px}
 .x{border:0;background:none;color:var(--bad);font-size:22px}
+.pk{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mut)}
+.pkb{display:inline-flex;border-radius:10px;padding:2px;background:color-mix(in srgb,var(--tx) 7%,transparent)}
+.pkb button{border:0;background:none;color:var(--mut);font:inherit;font-weight:600;padding:4px 12px;border-radius:8px}
+.pkb button.on{background:var(--ac);color:#fff}
+.pka{font-size:12px}
 .ok{color:var(--ac)}.no{color:var(--bad)}
 .stat{font-size:12px;color:var(--mut);text-align:center;margin-top:14px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -124,7 +138,7 @@ const DEF_RAW=[
 {n:"Upper B",e:[["Incline DB press",3,"8-12",5],["Cable / seated row",3,"8-12",5],["Lateral raise",3,"12-15",2.5],["Pulldown (new grip)",3,"8-12",5],["Rear delt / face pull",2,"12-15",2.5],["Curls",2,"10-15",2.5],["Triceps extension",2,"10-15",2.5]]},
 {n:"Lower B",e:[["Leg press / hack squat",3,"8-12",10],["Hip thrust / deadlift",3,"6-10",10],["Leg extension",2,"10-15",5],["Leg curl",2,"10-15",5],["Seated calf raise",3,"12-15",5]]}];
 const defPlan=()=>({days:DEF_RAW.map(d=>({n:d.n,e:d.e.map(x=>({id:rid(),n:x[0],s:x[1],r:x[2],i:x[3]}))}))});
-const CFG={mode:"double",dl:true,pct:10,miss:2,stall:3,u:"lb",rest:90,snd:true,mins:60};
+const CFG={mode:"double",acc:false,mts:0,dl:true,pct:10,miss:2,stall:3,u:"lb",rest:90,snd:true,mins:60};
 
 /* ---------- state ---------- */
 let S={plan:defPlan(),cfg:{...CFG},log:[],bw:[]};
@@ -142,7 +156,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* ---------- data clean-up (also upgrades data from the old version) ---------- */
 function normPlan(p){
   if(!p||!Array.isArray(p.days)||!p.days.length)return defPlan();
-  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m&&e.m!==guessMuscle(String(e.n??""))?{m:String(e.m)}:{})}))}))};
+  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m&&e.m!==guessMuscle(String(e.n??""))?{m:String(e.m)}:{}),...(e.p==="w"||e.p==="s"?{p:e.p}:{}),...(+e.pt?{pt:+e.pt}:{})}))}))};
 }
 const normBW=a=>(Array.isArray(a)?a:[]).map(b=>({ts:+b.ts||0,w:parseFloat(b.w)||0})).filter(b=>b.ts&&b.w>0).sort((a,b)=>a.ts-b.ts);
 const dayKey=ts=>new Date(ts).toDateString();
@@ -186,16 +200,20 @@ const same=(x,e)=>x.id?x.id===e.id:x.n===e.n;   // old entries have no id, so th
 function last(e){for(let i=S.log.length-1;i>=0;i--){const x=S.log[i].ex.find(z=>same(z,e));if(x)return [x,i]}return null}
 function rng(e){const m=String(e.r).match(/(\d+)\D+(\d+)/);return m?[+m[1],+m[2]]:[parseInt(e.r)||8,parseInt(e.r)||8]}
 const r25=w=>Math.max(0,Math.round(w/2.5)*2.5);
-function sug(e){const c=S.cfg,[lo,hi]=rng(e),dbl=c.mode==="double",base={w:"",t:dbl?lo:null,s:e.s};
+// Compound lifts follow the main style. With "accessories add sets first" on, other lifts add sets.
+const autoPK=e=>isCompound(e.n)?"w":"s";
+const accOn=()=>S.cfg.acc&&(S.cfg.mode==="double"||S.cfg.mode==="linear");
+function modeOf(e){return accOn()&&(e.p||autoPK(e))==="s"?"sets":S.cfg.mode}
+function sug(e){const c=S.cfg,md=modeOf(e),[lo,hi]=rng(e),dbl=md==="double",base={w:"",t:dbl?lo:null,s:e.s};
 const l=last(e);if(!l||!l[0].w)return {...base,m:"First time: pick a weight that leaves 1-2 reps in the tank"};
-if(c.mode==="off")return {...base,w:l[0].w,t:null,m:`Last: ${l[0].w} ${c.u}`};
+if(md==="off")return {...base,w:l[0].w,t:null,m:`Last: ${l[0].w} ${c.u}`};
 const x=l[0],ok=x.d.length>0&&x.d.every(Boolean),t0=x.t||(dbl?lo:null),n=x.d.length;
 let miss=0;for(let i=l[1];i>=0;i--){const p=S.log[i].ex.find(z=>same(z,e));if(!p)continue;if(p.w===x.w&&!p.d.every(Boolean)&&(p.t||null)===(x.t||null))miss++;else break}
 if(c.dl&&c.stall>0){const pg=progressOf(e);if(pg.since>=c.stall){const w=r25(x.w*(1-c.pct/100));return {...base,w,m:`No progress in ${pg.since} sessions. Deload to ${w}`}}}
 if(!ok){if(c.dl&&miss>=c.miss){const w=r25(x.w*(1-c.pct/100));return {...base,w,m:`Missed ${miss}× at ${x.w}. Deload to ${w}`}}
 return {...base,w:x.w,t:t0,s:n,m:`Last: ${x.w}${t0?" × "+t0:""}, missed some sets. Repeat`}}
 if(dbl){if(t0<hi)return {...base,w:x.w,t:t0+1,m:`Last: ${x.w} × ${t0} ✓. Add a rep`};return {...base,w:x.w+e.i,t:lo,m:`Hit ${hi} reps ✓. Add ${e.i}, back to ${lo}`}}
-if(c.mode==="sets"){if(n<e.s+2)return {...base,w:x.w,s:n+1,m:`Last: ${x.w} × ${n} sets ✓. Add a set`};return {...base,w:x.w+e.i,m:`Max sets hit ✓. Add ${e.i}, back to ${e.s} sets`}}
+if(md==="sets"){if(n<e.s+2)return {...base,w:x.w,s:n+1,m:`Last: ${x.w} × ${n} sets ✓. Add a set`};return {...base,w:x.w+e.i,m:`Max sets hit ✓. Add ${e.i}, back to ${e.s} sets`}}
 return {...base,w:x.w+e.i,m:`Last: ${x.w} ✓ all sets. Add ${e.i}`}}
 
 /* ---------- progress per lift ---------- */
@@ -203,7 +221,10 @@ const totReps=x=>x.reps?x.reps.reduce((a,v)=>a+v,0):doneSets(x)*repsOf(x);
 // Progress = beating your best: a heavier weight, or more total reps at your best weight.
 // Dropping the weight (a deload) starts a fresh baseline. Sessions where you skipped the lift don't count.
 function progressOf(e){let bw=0,br=0,lastW=null,since=0,kind="",n=0;
+  // After you change how a lift progresses, its first session is a fresh baseline (so the switch can't count as a stall).
+  const b=Math.max(S.cfg.mts||0,e.pt||0);let cross=b>0;
   for(const w of S.log)for(const x of w.ex){if(!same(x,e)||!x.w||!doneSets(x))continue;n++;const r=totReps(x);
+    if(cross&&w.ts>=b){cross=false;bw=x.w;br=r;since=0;kind="reset";lastW=x.w;continue}
     if(lastW===null||x.w>bw){bw=x.w;br=r;since=0;kind="up"}
     else if(x.w<lastW){bw=x.w;br=r;since=0;kind="reset"}
     else if(x.w===bw&&r>br){br=r;since=0;kind="up"}
@@ -217,6 +238,17 @@ const repVal=(v,t)=>v===true?t:(typeof v==="number"&&v>0?v:0);
 const tgtOf=(e,s)=>s.t||rng(e)[0];
 function chkHTML(v,t,id,j){const full=v>=t,lab=v?`Set ${j+1}: ${v} of ${t} reps`:`Set ${j+1}, not done`;
   return `<button class="chk ${full?"on":v?"part":""}" aria-label="${lab}" data-id="${id}" data-j="${j}" data-tgt="${t}">${full?"✓":v||""}</button>`}
+
+/* ---------- progression examples (shown under the chosen style) ---------- */
+function modeExample(m){const u=S.cfg.u,st=(a)=>`<span class="steps">${a.map(([t,up])=>`<i class="${up?"up":""}">${t}</i>`).join("<em>→</em>")}</span>`,
+  box=(steps,note,lb=`Example · 3 sets of 6–8, +5 ${u}`)=>`<span class="ex"><span class="lb">${lb}</span>${steps}<span class="note">${note}</span></span>`;
+  if(m==="double")return box(st([["100 × 6"],["100 × 7"],["100 × 8"],["105 × 6",1],["105 × 7"]]),
+    "Each session you aim for one more rep on every set. Once all sets hit 8, the weight goes up and you start back at 6. Miss a set and you repeat the same target next time.");
+  if(m==="linear")return box(st([["100 × 6–8"],["105 × 6–8",1],["110 × 6–8",1],["110 × 6–8"]]),
+    "Get at least 6 reps on every set and the weight goes up next session. Fall short on a set (like the last step) and you stay at that weight until you get it.");
+  if(m==="sets")return box(st([["100 · 3 sets"],["100 · 4 sets",1],["100 · 5 sets",1],["105 · 3 sets",1]]),
+    "Weight stays the same while you add a set each session, up to 2 extra. Then the weight goes up and you drop back to your usual 3 sets.");
+  return box(st([["Last time: 100 × 8"],["You pick"]]),"The app shows what you lifted last time and leaves the weight and reps to you. No suggestions or automatic deloads.","Example")}
 
 /* ---------- views ---------- */
 const fmtDate=ts=>ts>1e11?new Date(ts).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}):"Unknown date";
@@ -243,11 +275,13 @@ function hist(){
   s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}${x.pr?` <span class="pb">🏆 New best</span>`:""}</span><span>${x.w||"–"} ${S.cfg.u}${repsText(x)} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
   `<button class="btn sec sm" data-del="${esc(s.id)}" style="margin-top:10px">Delete</button></div>`).join("");
 }
+function pkHTML(e,a,b){const cur=e.p||autoPK(e);
+  return `<div class="pk"><span>Progresses by</span><span class="pkb">${[["w","Weight"],["s","Sets"]].map(([k,l])=>`<button class="${cur===k?"on":""}" data-pk="${k}" data-a="${a}" data-b="${b}" aria-pressed="${cur===k}">${l}</button>`).join("")}</span>${e.p?`<span class="pka">set by you</span>`:""}</div>`}
 function edit(){
   const u=S.cfg.u;
   $("#main").innerHTML=planMuscles()+S.plan.days.map((d,a)=>`<div class="card"><input data-dn="${a}" value="${esc(d.n)}" aria-label="Workout name" style="width:100%;font-weight:650;font-size:18px;margin-bottom:4px">`+
   d.e.map((e,b)=>`<div class="exr"><div class="r1"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><button class="x" data-rm="${a},${b}" aria-label="Remove ${esc(e.n)}">×</button></div>
-<div class="r2"><label><span>Sets</span><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}"></label><label><span>Reps</span><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}"></label><label><span>+${u}</span><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}"></label><label><span>Muscle</span><select data-f="m" data-a="${a}" data-b="${b}"><option value="" ${e.m?"":"selected"}>Auto · ${guessMuscle(e.n)}</option>${MUS.map(m=>`<option ${m===e.m?"selected":""}>${m}</option>`).join("")}</select></label></div></div>`).join("")+
+<div class="r2"><label><span>Sets</span><input data-f="s" type="number" inputmode="numeric" data-a="${a}" data-b="${b}" value="${e.s}"></label><label><span>Reps</span><input data-f="r" data-a="${a}" data-b="${b}" value="${esc(e.r)}"></label><label><span>+${u}</span><input data-f="i" type="number" inputmode="decimal" step="any" data-a="${a}" data-b="${b}" value="${e.i}"></label><label><span>Muscle</span><select data-f="m" data-a="${a}" data-b="${b}"><option value="" ${e.m?"":"selected"}>Auto · ${guessMuscle(e.n)}</option>${MUS.map(m=>`<option ${m===e.m?"selected":""}>${m}</option>`).join("")}</select></label></div>${accOn()?pkHTML(e,a,b):""}</div>`).join("")+
   `<div class="btns"><button class="btn sec sm" data-add="${a}">+ Add exercise</button>${S.plan.days.length>1?`<button class="btn sec sm bad" data-rmday="${a}">Remove day</button>`:""}</div></div>`).join("")+
   `<button class="btn sec" id="addday">+ Add workout day</button><button class="btn sec" id="rst">Reset plan to default</button><div class="mut" style="margin:8px 4px">“+${u}” is how much weight is added after you check every set. Renaming an exercise keeps its history; to start an exercise fresh, remove it and add a new one. See Settings for how progression works.</div>`;
 }
@@ -255,10 +289,11 @@ function settings(){
   const c=S.cfg,M=[["double","Double progression","Add reps at the same weight up to the top of the range, then add weight and drop back to the bottom. Great default."],["linear","Linear (add weight)","Complete every set in the rep range and the weight goes up next time."],["sets","Add sets first","Keep the weight and add a set each time (up to 2 extra), then add weight and go back to the base sets."],["off","Manual","No suggestions. Just shows your last weight."]];
   const acct=cloud?`<div class="card"><div class="nm">Account</div><div class="mut" style="margin:4px 0 8px">Signed in as ${esc(user.email)}. Your log syncs to every device you sign in on. Other people's logs are separate.</div><button class="btn sec sm" id="so">Sign out</button></div>`
     :`<div class="card"><div class="nm">Account</div><div class="mut" style="margin-top:4px">Accounts aren't set up, so your log is saved on this device only. See the README to turn on sign-in and sync.</div></div>`;
-  $("#main").innerHTML=acct+`<div class="card"><div class="nm">Rest timer</div><div class="mut" style="margin-top:4px">Starts each time you check off a set. Tap the timer to stop it early.</div><div class="set"><span>Rest time (seconds)</span><input type="number" inputmode="numeric" min="0" step="15" data-cfg="rest" value="${c.rest}"></div><div class="set"><span>Time available per workout (min)</span><input type="number" inputmode="numeric" min="0" step="5" data-cfg="mins" value="${c.mins}"></div><div class="set"><span>Sound when done</span><button class="btn sec sm" data-snd="1">${c.snd?"On":"Off"}</button></div><div class="mut">${c.rest?"That's "+fmtT(c.rest)+". ":""}Set rest to 0 to turn the timer off, and time available to 0 to stop flagging long workouts in Stats. On iPhone the sound won't play while the phone is on silent or the app isn't open.</div></div><div class="mut" style="margin:0 4px 8px">Progression style</div>`+M.map(m=>`<button class="opt ${c.mode===m[0]?"on":""}" data-mode="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span></button>`).join("")+
+  $("#main").innerHTML=acct+`<div class="card"><div class="nm">Rest timer</div><div class="mut" style="margin-top:4px">Starts each time you check off a set. Tap the timer to stop it early.</div><div class="set"><span>Rest time (seconds)</span><input type="number" inputmode="numeric" min="0" step="15" data-cfg="rest" value="${c.rest}"></div><div class="set"><span>Time available per workout (min)</span><input type="number" inputmode="numeric" min="0" step="5" data-cfg="mins" value="${c.mins}"></div><div class="set"><span>Sound when done</span><button class="btn sec sm" data-snd="1">${c.snd?"On":"Off"}</button></div><div class="mut">${c.rest?"That's "+fmtT(c.rest)+". ":""}Set rest to 0 to turn the timer off, and time available to 0 to stop flagging long workouts in Stats. On iPhone the sound won't play while the phone is on silent or the app isn't open.</div></div><div class="mut" style="margin:0 4px 8px">Progression style</div>`+M.map(m=>`<button class="opt ${c.mode===m[0]?"on":""}" data-mode="${m[0]}" aria-expanded="${c.mode===m[0]}"><b>${m[1]}</b><span>${m[2]}</span>${modeExample(m[0])}</button>`).join("")+
+  (c.mode==="double"||c.mode==="linear"?`<div class="card"><div class="set"><span>Accessories add sets first</span><button class="btn sec sm" data-acc="1">${c.acc?"On":"Off"}</button></div><div class="mut">${c.acc?"Compound lifts (presses, squats, deadlifts, rows, pull-ups) use the style above. Smaller lifts like curls, raises and pushdowns add a set each session (up to 2 extra), then add weight. Plan shows which is which, and you can switch any lift there."
+    :"Turn on to keep adding weight on compound lifts while smaller lifts like curls and raises add sets first. Useful once small lifts get hard to load."}</div></div>`:"")+
   `<div class="card"><div class="set"><span>Deload when stuck</span><button class="btn sec sm" data-dl="1">${c.dl?"On":"Off"}</button></div><div class="set"><span>Misses in a row before deload</span><input type="number" inputmode="numeric" data-cfg="miss" value="${c.miss}"></div><div class="set"><span>Sessions without progress before deload</span><input type="number" inputmode="numeric" min="0" data-cfg="stall" value="${c.stall}"></div><div class="set"><span>Deload amount (%)</span><input type="number" inputmode="decimal" data-cfg="pct" value="${c.pct}"></div><div class="mut">Stall deloads: 0 turns them off. Taking a deload starts the count over.</div><div class="set"><span>Units</span><button class="btn sec sm" data-u="1">${c.u}</button></div><div class="mut">Switching units changes the label only. It doesn't convert weights you've already logged.</div></div>`+
-  `<div class="card"><div class="nm">Backup</div><div class="mut" style="margin:4px 0">Download a copy of your plan and log, or load one back in. Also accepts lift-log-data.json from the old GitHub sync.</div><div class="btns"><button class="btn sec sm" id="exp">Export backup</button><button class="btn sec sm" id="imp">Import backup</button></div></div>`+
-  `<div class="mut" style="margin:0 4px">Double progression example: 5 reps, then 6, 7, 8, then add weight and start at 5 again. The range comes from each exercise's reps in Edit plan.</div>`;
+  `<div class="card"><div class="nm">Backup</div><div class="mut" style="margin:4px 0">Download a copy of your plan and log, or load one back in. Also accepts lift-log-data.json from the old GitHub sync.</div><div class="btns"><button class="btn sec sm" id="exp">Export backup</button><button class="btn sec sm" id="imp">Import backup</button></div></div>`;
 }
 function login(){
   $("#main").innerHTML=`<form class="card auth" id="auth"><div class="nm">Sign in to Lift Log</div><div class="mut">Each person gets their own private log. Sign in with the same email on every device and your data follows you.</div>
@@ -544,7 +579,9 @@ document.addEventListener("click",ev=>{
   else if(B.t!==undefined){view="train";tab=+B.t;menuOpen=false;scrollTo(0,0)}
   else if(B.v){view=B.v;menuOpen=false;scrollTo(0,0)}
   else if(B.hv){hv=B.hv}
-  else if(B.mode){S.cfg.mode=B.mode;savePlan()}
+  else if(B.mode){if(S.cfg.mode!==B.mode){S.cfg.mode=B.mode;S.cfg.mts=Date.now()}savePlan()}
+  else if(B.acc){S.cfg.acc=!S.cfg.acc;S.cfg.mts=Date.now();savePlan()}
+  else if(B.pk){const e=S.plan.days[+B.a].e[+B.b],was=e.p||autoPK(e);if(B.pk!==was){if(B.pk===autoPK(e))delete e.p;else e.p=B.pk;e.pt=Date.now();savePlan()}}
   else if(B.dl){S.cfg.dl=!S.cfg.dl;savePlan()}
   else if(B.snd){S.cfg.snd=!S.cfg.snd;savePlan()}
   else if(B.u){S.cfg.u=S.cfg.u==="lb"?"kg":"lb";savePlan()}
