@@ -152,6 +152,7 @@ let S={plan:defPlan(),cfg:{...CFG},log:[],bw:[]};
 let D={};                 // drafts for the workout in progress: {dayIndex:{exerciseId:{w,d:[]}}}, kept on this device only
 let hv="log",tab=0,view="train",menuOpen=false,pendingRender=false;
 let cloud=null;           // Firebase handles when accounts are set up
+let guest=false;          // accounts are set up, but this person chose to use the app without one
 let user=null,ready=false,authKnown=false,authMsg="",authNote="",oldLocal=null;
 
 const $=s=>document.querySelector(s);
@@ -188,7 +189,7 @@ function savePlan(){
     cloud.F.setDoc(cloud.uref,{plan:S.plan,cfg:S.cfg,bw:S.bw}).catch(e=>stat("Couldn't save plan: "+(e.code||e.message)))},400);}
   else saveLocal();
 }
-function saveLocal(){lsSet("liftlog",{plan:S.plan,cfg:S.cfg,log:S.log,bw:S.bw});stat("Saved on this device")}
+function saveLocal(){lsSet("liftlog",{plan:S.plan,cfg:S.cfg,log:S.log,bw:S.bw});stat(guest?"Guest · saved on this device only":"Saved on this device")}
 function addWorkouts(list){
   if(cloud){
     const {F,db,col}=cloud;
@@ -320,7 +321,8 @@ function edit(){
 }
 function settings(){
   const c=S.cfg,M=[["double","Double progression","Add reps at the same weight up to the top of the range, then add weight and drop back to the bottom. Great default."],["linear","Linear (add weight)","Complete every set in the rep range and the weight goes up next time."],["sets","Add sets first","Keep the weight and add a set each time (up to 2 extra), then add weight and go back to the base sets."],["off","Manual","No suggestions. Just shows your last weight."]];
-  const acct=cloud?`<div class="card"><div class="nm">Account</div><div class="mut" style="margin:4px 0 8px">Signed in as ${esc(user.email)}. Your log syncs to every device you sign in on. Other people's logs are separate.</div><button class="btn sec sm" id="so">Sign out</button></div>`
+  const acct=guest?`<div class="card"><div class="nm">Account</div><div class="mut" style="margin:4px 0 8px">You're using Lift Log as a guest. Your data is stored only in this browser on this device: it isn't backed up and won't sync anywhere else. Create an account to keep it safe and use it on other devices; your workouts can be moved into the new account. Until then, use Export backup now and then to keep a copy.</div><button class="btn sm" id="toacct">Create account or sign in</button></div>`
+    :cloud?`<div class="card"><div class="nm">Account</div><div class="mut" style="margin:4px 0 8px">Signed in as ${esc(user.email)}. Your log syncs to every device you sign in on. Other people's logs are separate.</div><button class="btn sec sm" id="so">Sign out</button></div>`
     :`<div class="card"><div class="nm">Account</div><div class="mut" style="margin-top:4px">Accounts aren't set up, so your log is saved on this device only. See the README to turn on sign-in and sync.</div></div>`;
   $("#main").innerHTML=`<div class="mut" style="margin:0 4px 8px">Progression style</div>`+M.map(m=>`<button class="opt ${c.mode===m[0]?"on":""}" data-mode="${m[0]}" aria-expanded="${c.mode===m[0]}"><b>${m[1]}</b><span>${m[2]}</span>${modeExample(m[0])}</button>`).join("")+
   (c.mode==="double"||c.mode==="linear"?`<div class="card"><div class="set"><span>Accessories add sets first</span><button class="btn sec sm" data-acc="1">${c.acc?"On":"Off"}</button></div><div class="mut">${c.acc?"Compound lifts (presses, squats, deadlifts, rows, pull-ups) use the style above. Smaller lifts like curls, raises and pushdowns add a set each session (up to 2 extra), then add weight. Plan shows which is which, and you can switch any lift there."
@@ -336,7 +338,10 @@ function login(){
 <input id="pw" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" required minlength="6">
 <button class="btn" type="submit">Sign in</button><button class="btn sec" type="button" id="su">Create account</button>
 <div class="btns"><button class="btn sec sm" type="button" id="fp">Forgot password?</button></div>
-<div class="err">${esc(authMsg)}</div><div class="note">${esc(authNote)}</div></form>`;
+<div class="err">${esc(authMsg)}</div><div class="note">${esc(authNote)}</div></form>
+<div class="card"><div class="nm">Continue without an account</div>
+<div class="mut" style="margin:4px 0 10px">Guest mode keeps your plan and workouts only in this browser on this device. They are not backed up, do not sync to your other devices, and are permanently lost if you clear your browser data or remove the app. You can create an account later and move your workouts into it.</div>
+<button class="btn sec" type="button" id="guest">Continue as guest</button></div>`;
 }
 function render(){
   pendingRender=false;$("#tb").innerHTML="";
@@ -650,6 +655,8 @@ document.addEventListener("click",ev=>{
   else if(t.id==="dis"){oldLocal=null;lsSet("liftlog_imported_"+user.uid,true)}
   else if(t.id==="so"){if(!confirm("Sign out on this device?"))return;cloud.signOut();return}
   else if(t.id==="su"){authAction("signup");return}
+  else if(t.id==="guest"){lsSet("liftlog_guest",true);location.reload();return}
+  else if(t.id==="toacct"){if(!confirm("Go to sign-in? Your guest data stays on this device, and after you sign in you'll be offered to add these workouts to your account."))return;localStorage.removeItem("liftlog_guest");location.reload();return}
   else if(t.id==="fp"){authAction("reset");return}
   else return;
   render();
@@ -674,13 +681,14 @@ document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 let FB={};try{FB=(await import("./firebase-config.js")).default||{}}catch(e){}
-if(!(FB.apiKey&&FB.projectId)){
+guest=!!(FB.apiKey&&FB.projectId)&&!!lsGet("liftlog_guest");
+if(!(FB.apiKey&&FB.projectId)||guest){
   // No accounts configured: everything stays in this browser (works with data from the old version too).
   const v=lsGet("liftlog")||{};
   S={plan:normPlan(v.plan),cfg:{...CFG,...v.cfg},log:normLog(v.log),bw:normBW(v.bw)};
   D=lsGet(dKey())||{};upgradeLog();tab=nextDay();
   render();
-  if(!v.plan||planNeedsIds(v.plan)||(v.log||[]).some(w=>!w.id||!w.ts))saveLocal();else stat("Saved on this device only");
+  if(!v.plan||planNeedsIds(v.plan)||(v.log||[]).some(w=>!w.id||!w.ts))saveLocal();else stat(guest?"Guest · saved on this device only":"Saved on this device only");
 }else{
   window.__needAuth=true;render();stat("Connecting…");
   try{await startFirebase()}catch(e){stat("Couldn't load sign-in. Check your connection and reload.");console.error(e)}
