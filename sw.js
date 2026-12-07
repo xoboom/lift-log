@@ -1,6 +1,6 @@
 // Lets the app open offline and be installed on the home screen.
 // Bump the version when you change the file list below.
-const CACHE = "liftlog-v1";
+const CACHE = "liftlog-v2";
 const SHELL = ["./", "./index.html", "./firebase-config.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -15,7 +15,8 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   if (url.origin === location.origin) {
     // Network first so updates show up right away; fall back to the cached copy offline.
-    e.respondWith(fetch(req).then(r => {
+    // "no-cache" asks GitHub whether the file changed, so a new upload shows up on the next open instead of up to 10 minutes later.
+    e.respondWith(fetch(req, { cache: "no-cache" }).then(r => {
       if (r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); }
       return r;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match("./index.html"))));
