@@ -288,8 +288,8 @@ function train(){
   const d=S.plan.days[tab],dr=D[tab]||{};
   if(!d.e.length){$("#main").innerHTML=dayPicker()+importBanner()+`<div class="card mut">No exercises on this day yet. Add some in Edit plan.</div>`;return}
   const h=d.e.map(e=>{const s=sug(e),r=dr[e.id]||{d:[]},wv=r.w!==undefined?r.w:s.w;
-  return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${s.t?s.t+` reps <span class="nw">(range ${esc(e.r)})</span>`:`<span class="nw">${esc(e.r)} reps</span>`}</div></div>
-<span class="tms" data-slot="${e.id}">${tmHTML(e.id)}</span><input class="w" type="number" inputmode="decimal" step="any" placeholder="${S.cfg.u}" aria-label="Weight for ${esc(e.n)}" value="${esc(wv)}" data-w="${e.id}"></div>
+  return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${tgtOf(e,s)} reps</div></div>
+<span class="tms" data-slot="${e.id}">${tmHTML(e.id)}</span><input class="w" type="number" inputmode="decimal" step="any" placeholder="${S.cfg.u}${isDB(e.n)?" each":""}" aria-label="Weight for ${esc(e.n)}${isDB(e.n)?", per dumbbell":""}" value="${esc(wv)}" data-w="${e.id}"></div>
 <div class="hint">${esc(s.m)}</div><div class="sets">${Array.from({length:s.s},(_,j)=>chkHTML(repVal(r.d[j],tgtOf(e,s)),tgtOf(e,s),e.id,j)).join("")}</div></div>`}).join("");
   $("#main").innerHTML=dayPicker()+importBanner()+wuHTML()+h+`<div class="mut" style="margin:2px 6px 4px;text-align:center">Tap a set once when you hit every rep. Fell short? Tap again to count down to the reps you got.</div><button class="btn" id="fin">Finish workout</button>`;
 }
@@ -395,6 +395,8 @@ const doneSets=x=>x.reps?x.reps.filter(v=>v>0).length:x.d.filter(Boolean).length
 // Your best set's reps (older entries: the target)
 const bestReps=x=>x.reps?Math.max(0,...x.reps):(x.d.some(Boolean)?repsOf(x):0);
 // Estimated 1-rep max from your best set of 1-10 reps (the formula gets unreliable above 10)
+// Dumbbell lifts are logged as the weight of one dumbbell.
+const isDB=n=>/\bdbs?\b|dumb+bells?/i.test(n);
 const e1Of=x=>{const rs=x.reps?x.reps.filter(v=>v>0&&v<=10):(bestReps(x)>0&&bestReps(x)<=10?[bestReps(x)]:[]);return rs.length?x.w*(1+Math.max(...rs)/30):0};
 // Main compound lifts only; an estimated max for curls or pushdowns isn't meaningful.
 const isCompound=n=>{n=n.toLowerCase();return !/curl|extension|raise|fly|flye|crossover|pec deck|push.?down|kickback|face pull|shrug|calf|crunch|plank|lateral|rear delt|abduct|adduct|skull|pullover|pull.?over/.test(n)
@@ -477,13 +479,14 @@ function statsView(){
 
   // ----- main lifts: estimated 1-rep max, and strength vs bodyweight -----
   const list=[];uniq.filter(e=>isCompound(e.n)).forEach(e=>{const p=S.log.flatMap(w=>w.ex.filter(x=>same(x,e)&&x.w).map(x=>({ts:w.ts,v:e1Of(x)}))).filter(q=>q.v>0);if(p.length)list.push({e,pts:p})});
-  const spark=(pts)=>{const p=pts.slice(-12),lo=Math.min(...p.map(q=>q.v)),hi=Math.max(...p.map(q=>q.v)),sw=96,sh=34,
+  const spark=(pts,per="")=>{const p=pts.slice(-12),lo=Math.min(...p.map(q=>q.v)),hi=Math.max(...p.map(q=>q.v)),sw=96,sh=34,
       X=i=>p.length<2?sw/2:4+i*(sw-8)/(p.length-1),Y=v=>hi===lo?sh/2:sh-4-(v-lo)/(hi-lo)*(sh-8);
     return `<svg width="${sw}" height="${sh}" role="img" aria-label="Trend">${p.length>1?`<polyline points="${p.map((q,i)=>X(i)+","+Y(q.v)).join(" ")}" style="fill:none;stroke:var(--ac);stroke-width:2" stroke-linejoin="round" stroke-linecap="round"/>`:""}`+
-      p.map((q,i)=>`<g data-tip="${md(q.ts)}: ~${num(q.v)} ${u}"><circle cx="${X(i)}" cy="${Y(q.v)}" r="10" fill="transparent"/>${i===p.length-1?`<circle cx="${X(i)}" cy="${Y(q.v)}" r="4" style="fill:var(--ac);stroke:var(--base);stroke-width:2"/>`:""}</g>`).join("")+`</svg>`};
-  const e1=`<div class="card"><div class="nm">Main lifts: estimated 1-rep max</div><div class="mut">Weight × (1 + reps ÷ 30) from your best set of 10 reps or fewer. Compound lifts only.${latest?" Under the name: your max compared to your bodyweight.":" Log your bodyweight to see strength relative to it."}</div>`+
-    (list.length?list.map(({e,pts})=>{const cur=pts[pts.length-1].v,d=Math.round(cur-pts[0].v);
-      return `<div class="e1"><div><div style="font-weight:600">${label(e)}</div><div class="mut">${latest?(cur/latest.w).toFixed(2)+"× bodyweight":"Best ~"+num(Math.max(...pts.map(q=>q.v)))+" "+u}</div></div>${spark(pts)}<div class="v">${num(cur)}<div class="mut ${d>0?"up":d<0?"dn":""}" style="font-weight:500">${d>0?"+":""}${d}</div></div></div>`}).join("")
+      p.map((q,i)=>`<g data-tip="${md(q.ts)}: ~${num(q.v)} ${u}${per}"><circle cx="${X(i)}" cy="${Y(q.v)}" r="10" fill="transparent"/>${i===p.length-1?`<circle cx="${X(i)}" cy="${Y(q.v)}" r="4" style="fill:var(--ac);stroke:var(--base);stroke-width:2"/>`:""}</g>`).join("")+`</svg>`};
+  const e1=`<div class="card"><div class="nm">Main lifts: estimated 1-rep max</div><div class="mut">Weight × (1 + reps ÷ 30) from your best set of 10 reps or fewer. Compound lifts only. Dumbbell lifts show one dumbbell, as you log them.${latest?" Under the name: your max compared to your bodyweight.":" Log your bodyweight to see strength relative to it."}</div>`+
+    (list.length?list.map(({e,pts})=>{const cur=pts[pts.length-1].v,d=Math.round(cur-pts[0].v),db=isDB(e.n);
+      const sub=db?"Per dumbbell"+(latest?` · ${(2*cur/latest.w).toFixed(2)}× bodyweight (both)`:""):latest?(cur/latest.w).toFixed(2)+"× bodyweight":"Best ~"+num(Math.max(...pts.map(q=>q.v)))+" "+u;
+      return `<div class="e1"><div><div style="font-weight:600">${label(e)}</div><div class="mut">${sub}</div></div>${spark(pts,db?" per dumbbell":"")}<div class="v">${num(cur)}<div class="mut ${d>0?"up":d<0?"dn":""}" style="font-weight:500">${d>0?"+":""}${d}</div></div></div>`}).join("")
       :`<div class="mut" style="margin-top:8px">Log a compound lift (press, squat, deadlift, row, pull-up…) to see this.</div>`)+`<div class="tip">Small number = change since your first session. Tap a point for that day.</div></div>`;
 
   // ----- workout length -----
