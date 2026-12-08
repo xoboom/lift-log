@@ -288,7 +288,7 @@ function train(){
   const d=S.plan.days[tab],dr=D[tab]||{};
   if(!d.e.length){$("#main").innerHTML=dayPicker()+importBanner()+`<div class="card mut">No exercises on this day yet. Add some in Edit plan.</div>`;return}
   const h=d.e.map(e=>{const s=sug(e),r=dr[e.id]||{d:[]},wv=r.w!==undefined?r.w:s.w;
-  return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${s.t?s.t+` reps <span class="nw">(range ${esc(e.r)})</span>`:`<span class="nw">${esc(e.r)} reps</span>`}</div></div>
+  return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${tgtOf(e,s)} reps</div></div>
 <span class="tms" data-slot="${e.id}">${tmHTML(e.id)}</span><input class="w" type="number" inputmode="decimal" step="any" placeholder="${S.cfg.u}${isDB(e.n)?" each":""}" aria-label="Weight for ${esc(e.n)}${isDB(e.n)?", per dumbbell":""}" value="${esc(wv)}" data-w="${e.id}"></div>
 <div class="hint">${esc(s.m)}</div><div class="sets">${Array.from({length:s.s},(_,j)=>chkHTML(repVal(r.d[j],tgtOf(e,s)),tgtOf(e,s),e.id,j)).join("")}</div></div>`}).join("");
   $("#main").innerHTML=dayPicker()+importBanner()+wuHTML()+h+`<div class="mut" style="margin:2px 6px 4px;text-align:center">Tap a set once when you hit every rep. Fell short? Tap again to count down to the reps you got.</div><button class="btn" id="fin">Finish workout</button>`;
