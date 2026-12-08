@@ -47,6 +47,8 @@ box-shadow:inset 0 0 0 1.5px var(--ring),inset 0 1px 2px rgba(0,0,0,.08);transit
 .wuh .cv{transition:transform .25s;color:var(--mut);font-size:18px;flex:none}.wuh[aria-expanded="true"] .cv{transform:rotate(180deg)}
 .wur{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .wur .pc{color:var(--mut);font-size:13px;margin-left:6px}
+.edx{margin-top:12px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--tx) 10%,transparent)}
+.ew{width:90px;text-align:center;padding:8px 6px;border-radius:12px;font-size:16px}
 .chk.wuc{width:42px;height:42px;font-size:19px;flex:none}
 .chk.part{background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac);font-size:19px;font-weight:700;box-shadow:inset 0 0 0 2px var(--ac)}
 .chk.on{background:radial-gradient(120% 90% at 30% 20%,var(--ac2),var(--ac));box-shadow:0 6px 18px color-mix(in srgb,var(--ac) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.6)}
@@ -198,6 +200,10 @@ function addWorkouts(list){
       b.commit().catch(e=>stat("Couldn't save workout: "+(e.code||e.message)));}
   }else{list.forEach(w=>S.log.push({...w,id:w.id||rid()}));S.log.sort((a,b)=>a.ts-b.ts);saveLocal()}
 }
+function updWorkout(w){const {id,...rest}=w;
+  if(cloud)cloud.F.setDoc(cloud.F.doc(cloud.col,id),rest).catch(e=>stat("Couldn't save changes: "+(e.code||e.message)));
+  else{const i=S.log.findIndex(q=>q.id===id);if(i>=0)S.log[i]=w;saveLocal()}
+}
 function delWorkout(id){
   if(cloud)cloud.F.deleteDoc(cloud.F.doc(cloud.col,id)).catch(e=>stat("Couldn't delete: "+(e.code||e.message)));
   else{S.log=S.log.filter(w=>w.id!==id);saveLocal()}
@@ -293,13 +299,32 @@ function train(){
 <div class="hint">${esc(s.m)}</div><div class="sets">${Array.from({length:s.s},(_,j)=>chkHTML(repVal(r.d[j],tgtOf(e,s)),tgtOf(e,s),e.id,j)).join("")}</div></div>`}).join("");
   $("#main").innerHTML=dayPicker()+importBanner()+wuHTML()+h+`<div class="mut" style="margin:2px 6px 4px;text-align:center">Tap a set once when you hit every rep. Fell short? Tap again to count down to the reps you got.</div><button class="btn" id="fin">Finish workout</button>`;
 }
+/* ---------- editing a logged workout ---------- */
+let edId=null,edBuf=null;
+const edTgt=x=>x.t||rng({r:x.r||"8"})[0];
+function startEdit(id){const w=S.log.find(q=>q.id===id);if(!w)return;edId=id;
+  edBuf={dur:w.dur?Math.round(w.dur/60):"",ex:w.ex.map(x=>{const tg=edTgt(x);return {w:x.w||"",tg,reps:x.reps?x.reps.slice():x.d.map(b=>b?tg:0)}})}}
+function edChk(v,t,k,j){const full=v>=t;return `<button class="chk wuc ${full?"on":v?"part":""}" data-hx="${k}" data-hj="${j}" aria-label="Set ${j+1}: ${v?v+" of "+t+" reps":"not done"}">${full?"✓":v||""}</button>`}
+function editCard(s){const u=S.cfg.u;
+  return `<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}</div></div>`+
+  s.ex.map((x,k)=>{const b=edBuf.ex[k];return `<div class="edx"><div class="row"><span style="font-weight:600">${esc(x.n)}</span><input class="ew" type="number" inputmode="decimal" step="any" placeholder="${u}" aria-label="Weight for ${esc(x.n)}" value="${esc(b.w)}" data-hw="${k}"></div>
+<div class="sets" style="margin-top:8px">${b.reps.map((v,j)=>edChk(v,b.tg,k,j)).join("")}</div></div>`}).join("")+
+  `<div class="set" style="margin-top:12px"><span>Workout length (min)</span><input type="number" inputmode="numeric" min="0" placeholder="–" value="${esc(edBuf.dur)}" data-hd="1"></div>
+<div class="mut" style="margin-top:6px">Tap a set to cycle: full, then one rep fewer each tap, then empty.</div>
+<div class="btns" style="margin-top:10px"><button class="btn sm" id="eds">Save</button><button class="btn sec sm" id="edc">Cancel</button></div></div>`}
+function saveEdit(){const w=S.log.find(q=>q.id===edId);if(!w){edId=null;return}
+  const ex=w.ex.map((x,k)=>{const b=edBuf.ex[k],reps=b.reps.map(v=>Math.max(0,v|0));
+    return {...x,w:parseFloat(b.w)||0,reps,d:reps.map(v=>v>=b.tg)}});
+  const m=parseFloat(edBuf.dur),{dur,...rest}=w;
+  updWorkout({...rest,ex,...(m>0?{dur:Math.round(m*60)}:{})});edId=edBuf=null;toast("Workout updated")}
+
 function hist(){
   const seg=`<div class="days seg">${[["log","Log"],["stats","Stats"]].map(([k,l])=>`<button class="dp ${hv===k?"on":""}" data-hv="${k}">${l}</button>`).join("")}</div>`;
   if(!S.log.length){$("#main").innerHTML=seg+importBanner()+`<div class="card mut">No workouts logged yet.</div>`;return}
   if(hv==="stats"){$("#main").innerHTML=seg+statsView();return}
-  $("#main").innerHTML=seg+importBanner()+S.log.slice().reverse().map(s=>`<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}${s.dur?" · "+fmtDur(s.dur):""}</div></div>`+
+  $("#main").innerHTML=seg+importBanner()+S.log.slice().reverse().map(s=>s.id===edId&&edBuf?editCard(s):`<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}${s.dur?" · "+fmtDur(s.dur):""}</div></div>`+
   s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}${x.pr?` <span class="pb">🏆 New best</span>`:""}</span><span>${x.w||"–"} ${S.cfg.u}${repsText(x)} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
-  `<button class="btn sec sm" data-del="${esc(s.id)}" style="margin-top:10px">Delete</button></div>`).join("");
+  `<div class="btns" style="margin-top:10px"><button class="btn sec sm" data-ed="${esc(s.id)}">Edit</button><button class="btn sec sm" data-del="${esc(s.id)}">Delete</button></div></div>`).join("");
 }
 // Typical choices for each plan box. Your current value is always kept, and "Other…" lets you type anything.
 const REP_ONE=["5","6","8","10","12","15","20"],REP_RANGE=["3-5","4-6","5-8","6-8","6-10","8-10","8-12","10-12","10-15","12-15","15-20","20-30"];
@@ -655,6 +680,10 @@ document.addEventListener("click",ev=>{
     addWorkouts([{day:d.n,ts:Date.now(),ex,...(dur>0?{dur}:{})}]);delete D[tab];saveDrafts();
     tab=(tab+1)%S.plan.days.length;view="hist";scrollTo(0,0);
     if(pbs.length)toast(`🏆 ${pbs.length} new personal best${pbs.length>1?"s":""}!`)}
+  else if(B.ed!==undefined){if(edId&&edId!==B.ed&&!confirm("Discard changes to the other workout?"))return;startEdit(B.ed)}
+  else if(t.id==="edc"){edId=edBuf=null}
+  else if(t.id==="eds"){saveEdit()}
+  else if(B.hx!==undefined){const b=edBuf.ex[+B.hx],j=+B.hj,cur=b.reps[j]||0,nx=cur===0?b.tg:Math.min(cur,b.tg)-1;b.reps[j]=nx;t.outerHTML=edChk(nx,b.tg,+B.hx,j);return}
   else if(B.del!==undefined){if(!confirm("Delete this workout?"))return;delWorkout(B.del)}
   else if(B.rm){const [a,b]=B.rm.split(",").map(Number),e=S.plan.days[a].e[b];if(!confirm(`Remove “${e.n}” from ${S.plan.days[a].n}? Logged history stays.`))return;S.plan.days[a].e.splice(b,1);savePlan()}
   else if(B.add!==undefined){S.plan.days[+B.add].e.push({id:rid(),n:"New exercise",s:3,r:"8-12",i:S.cfg.u==="kg"?2.5:5});savePlan()}
@@ -677,7 +706,10 @@ document.addEventListener("click",ev=>{
   render();
 });
 document.addEventListener("submit",ev=>{if(ev.target.id==="auth"){ev.preventDefault();authAction("signin")}});
-document.addEventListener("input",ev=>{const i=ev.target;if(i.dataset.w){draft(i.dataset.w).w=i.value;saveDrafts();refreshWU()}});
+document.addEventListener("input",ev=>{const i=ev.target;
+  if(edBuf&&i.dataset.hw!==undefined){edBuf.ex[+i.dataset.hw].w=i.value;return}
+  if(edBuf&&i.dataset.hd!==undefined){edBuf.dur=i.value;return}
+  if(i.dataset.w){draft(i.dataset.w).w=i.value;saveDrafts();refreshWU()}});
 document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
   if(i.id==="file"){const f=i.files[0];i.value="";if(!f)return;f.text().then(t=>{let v;try{v=JSON.parse(t)}catch(e){alert("That file isn't valid JSON.");return}importData(v,true)});return}
   if(B.dn!==undefined){S.plan.days[+B.dn].n=i.value.trim()||"Workout";savePlan()}
