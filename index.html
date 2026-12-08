@@ -164,7 +164,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 /* ---------- data clean-up (also upgrades data from the old version) ---------- */
 function normPlan(p){
   if(!p||!Array.isArray(p.days)||!p.days.length)return defPlan();
-  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m&&e.m!==guessMuscle(String(e.n??""))?{m:String(e.m)}:{}),...(e.p==="w"||e.p==="s"?{p:e.p}:{}),...(+e.pt?{pt:+e.pt}:{})}))}))};
+  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m&&e.m!==guessMuscle(String(e.n??""))?{m:String(e.m)}:{}),...(e.p==="w"||e.p==="s"?{p:e.p}:{}),...(+e.pt?{pt:+e.pt}:{}),...(e.rr&&isRange(e.rr)?{rr:String(e.rr)}:{})}))}))};
 }
 const normBW=a=>(Array.isArray(a)?a:[]).map(b=>({ts:+b.ts||0,w:parseFloat(b.w)||0})).filter(b=>b.ts&&b.w>0).sort((a,b)=>a.ts-b.ts);
 const dayKey=ts=>new Date(ts).toDateString();
@@ -302,11 +302,21 @@ function hist(){
   `<button class="btn sec sm" data-del="${esc(s.id)}" style="margin-top:10px">Delete</button></div>`).join("");
 }
 // Typical choices for each plan box. Your current value is always kept, and "Other…" lets you type anything.
-function pickList(f){
+const REP_ONE=["5","6","8","10","12","15","20"],REP_RANGE=["3-5","4-6","5-8","6-8","6-10","8-10","8-12","10-12","10-15","12-15","15-20","20-30"];
+// Lifts that add sets aim for one rep number; lifts that add weight climb through a range.
+const repKind=e=>{const m=modeOf(e);return m==="sets"?"one":m==="double"||m==="linear"?"range":"any"};
+const isRange=v=>/^\s*\d+\s*-\s*\d+\s*$/.test(String(v));
+// Turn a range into one number (or back) when a lift's style changes. The old range is remembered.
+function fitReps(e){const k=repKind(e);
+  if(k==="one"&&isRange(e.r)){e.rr=e.r;e.r=String(rng(e)[0]);return true}
+  if(k==="range"&&!isRange(e.r)){const n=parseInt(e.r)||8;e.r=e.rr&&rng({r:e.rr})[0]===n?e.rr:`${n}-${n+2}`;delete e.rr;return true}
+  return false}
+const fitAll=()=>S.plan.days.reduce((ch,d)=>d.e.reduce((c,e)=>fitReps(e)||c,ch),false);
+function pickList(f,e){
   if(f==="s")return ["1","2","3","4","5","6","7","8"];
-  if(f==="r")return ["3-5","4-6","5-8","6-8","6-10","8-10","8-12","10-12","10-15","12-15","15-20","20-30","5","8","10","12","15"];
+  if(f==="r"){const k=e?repKind(e):"any";return k==="one"?REP_ONE:k==="range"?REP_RANGE:[...REP_RANGE,...REP_ONE]}
   return S.cfg.u==="kg"?["0","0.5","1","1.25","2","2.5","5","10"]:["0","1","2.5","5","10","15","20","25"]}
-function pickHTML(f,a,b,v){v=String(v);const L=pickList(f),o=L.includes(v)?L:[...L,v].sort((x,y)=>parseFloat(x)-parseFloat(y)||x.length-y.length);
+function pickHTML(f,a,b,v){v=String(v);const L=pickList(f,S.plan.days[a].e[b]),o=L.includes(v)?L:[...L,v].sort((x,y)=>parseFloat(x)-parseFloat(y)||x.length-y.length);
   const lab={s:"Sets",r:"Reps",i:"Weight added"}[f];
   return `<select class="nv" data-f="${f}" data-a="${a}" data-b="${b}" aria-label="${lab}">${o.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("")}<option value="__other">Other…</option></select>`}
 function pkHTML(e,a,b){const cur=e.p||autoPK(e);
@@ -622,9 +632,9 @@ document.addEventListener("click",ev=>{
   else if(B.t!==undefined){view="train";tab=+B.t;menuOpen=false;scrollTo(0,0)}
   else if(B.v){view=B.v;menuOpen=false;scrollTo(0,0)}
   else if(B.hv){hv=B.hv}
-  else if(B.mode){if(S.cfg.mode!==B.mode){S.cfg.mode=B.mode;S.cfg.mts=Date.now()}savePlan()}
-  else if(B.acc){S.cfg.acc=!S.cfg.acc;S.cfg.mts=Date.now();savePlan()}
-  else if(B.pk){const e=S.plan.days[+B.a].e[+B.b],was=e.p||autoPK(e);if(B.pk!==was){if(B.pk===autoPK(e))delete e.p;else e.p=B.pk;e.pt=Date.now();savePlan()}}
+  else if(B.mode){if(S.cfg.mode!==B.mode){S.cfg.mode=B.mode;S.cfg.mts=Date.now();fitAll()}savePlan()}
+  else if(B.acc){S.cfg.acc=!S.cfg.acc;S.cfg.mts=Date.now();fitAll();savePlan()}
+  else if(B.pk){const e=S.plan.days[+B.a].e[+B.b],was=e.p||autoPK(e);if(B.pk!==was){if(B.pk===autoPK(e))delete e.p;else e.p=B.pk;e.pt=Date.now();fitReps(e);savePlan()}}
   else if(B.dl){S.cfg.dl=!S.cfg.dl;savePlan()}
   else if(B.snd){S.cfg.snd=!S.cfg.snd;savePlan()}
   else if(B.u){S.cfg.u=S.cfg.u==="lb"?"kg":"lb";savePlan()}
@@ -670,10 +680,10 @@ document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
   if(i.id==="file"){const f=i.files[0];i.value="";if(!f)return;f.text().then(t=>{let v;try{v=JSON.parse(t)}catch(e){alert("That file isn't valid JSON.");return}importData(v,true)});return}
   if(B.dn!==undefined){S.plan.days[+B.dn].n=i.value.trim()||"Workout";savePlan()}
   else if(B.f==="m"){const e=S.plan.days[+B.a].e[+B.b];if(i.value)e.m=i.value;else delete e.m;savePlan();refreshPM()}
-  else if(B.f&&i.value==="__other"){const e=S.plan.days[+B.a].e[+B.b],q={s:"How many sets?",r:"Reps (one number like 8, or a range like 8-12)",i:`Weight to add each time (${S.cfg.u})`}[B.f];
-    const v=prompt(q,String(e[B.f]));const ok=v!==null&&(B.f==="r"?/^\s*\d+(\s*-\s*\d+)?\s*$/.test(v):Number.isFinite(parseFloat(v)));
+  else if(B.f&&i.value==="__other"){const e=S.plan.days[+B.a].e[+B.b],q={s:"How many sets?",r:{one:"Reps for every set (one number, like 10)",range:"Rep range (like 8-12)",any:"Reps (one number like 8, or a range like 8-12)"}[repKind(S.plan.days[+B.a].e[+B.b])],i:`Weight to add each time (${S.cfg.u})`}[B.f];
+    const v=prompt(q,String(e[B.f]));const k=repKind(e),ok=v!==null&&(B.f==="r"?(k==="one"?/^\s*\d+\s*$/.test(v):k==="range"?isRange(v):/^\s*\d+(\s*-\s*\d+)?\s*$/.test(v)):Number.isFinite(parseFloat(v)));
     if(ok){e[B.f]=B.f==="r"?v.replace(/\s/g,""):Math.max(B.f==="s"?1:0,B.f==="s"?Math.round(parseFloat(v)):parseFloat(v));savePlan();refreshPM()}
-    else if(v!==null)alert(B.f==="r"?"Use a number like 8 or a range like 8-12.":"That isn't a number.");
+    else if(v!==null)alert(B.f==="r"?(k==="one"?"Use one number, like 10.":k==="range"?"Use a range, like 8-12.":"Use a number like 8 or a range like 8-12."):"That isn't a number.");
     render()}
   else if(B.f){const e=S.plan.days[+B.a].e[+B.b];if(B.f==="n")freshIfDifferent(e,i.value);e[B.f]=B.f==="n"||B.f==="r"?i.value:Math.max(B.f==="s"?1:0,parseFloat(i.value)||0);savePlan();
     refreshPM();if(B.f==="n"){const sel=document.querySelector(`select[data-f="m"][data-a="${B.a}"][data-b="${B.b}"]`);if(sel)sel.options[0].text="Auto · "+guessMuscle(e.n)}}
@@ -689,7 +699,7 @@ if(!(FB.apiKey&&FB.projectId)||guest){
   // No accounts configured: everything stays in this browser (works with data from the old version too).
   const v=lsGet("liftlog")||{};
   S={plan:normPlan(v.plan),cfg:{...CFG,...v.cfg},log:normLog(v.log),bw:normBW(v.bw)};
-  D=lsGet(dKey())||{};upgradeLog();tab=nextDay();
+  D=lsGet(dKey())||{};upgradeLog();if(fitAll())saveLocal();tab=nextDay();
   render();
   if(!v.plan||planNeedsIds(v.plan)||(v.log||[]).some(w=>!w.id||!w.ts))saveLocal();else stat(guest?"Guest · saved on this device only":"Saved on this device only");
 }else{
@@ -723,7 +733,7 @@ async function startFirebase(){
         Fs.setDoc(uref,{plan:S.plan,cfg:S.cfg,bw:S.bw});return;  // first sign-in: start with the default plan
       }
       const v=snap.data();S.plan=normPlan(v.plan);S.cfg={...CFG,...v.cfg};S.bw=normBW(v.bw);
-      if(planNeedsIds(v.plan))savePlan();
+      if(planNeedsIds(v.plan)||fitAll())savePlan();
       gotPlan=true;check();
     },e=>stat("Sync error: "+(e.code||e.message))));
     unsub.push(Fs.onSnapshot(Fs.query(col,Fs.orderBy("ts")),{includeMetadataChanges:true},snap=>{
