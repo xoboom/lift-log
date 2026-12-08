@@ -412,7 +412,9 @@ const e1Of=x=>{const rs=x.reps?x.reps.filter(v=>v>0&&v<=10):(bestReps(x)>0&&best
 const isCompound=n=>{n=n.toLowerCase();return !/curl|extension|raise|fly|flye|crossover|pec deck|push.?down|kickback|face pull|shrug|calf|crunch|plank|lateral|rear delt|abduct|adduct|skull|pullover|pull.?over/.test(n)
   &&/press|squat|deadlift|rdl|romanian|\brows?\b|pull.?up|\bchin|pull.?down|\bdips?\b|lunge|split|hip thrust|good ?morning|step.?up|hack|clean|snatch/.test(n)};
 const fmtDur=sec=>{const m=Math.round(sec/60);return m<60?m+" min":Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"};
-function plannedSets(){const cnt={};S.plan.days.forEach(d=>d.e.forEach(e=>{const m=e.m||guessMuscle(e.n);cnt[m]=(cnt[m]||0)+e.s}));return cnt}
+// Sets you'll do next time: lifts that add sets count where they are now (e.g. 3 of a planned 2), others their planned sets.
+const setsNow=e=>modeOf(e)==="sets"?(sug(e).s||e.s):e.s;
+function plannedSets(){const cnt={};S.plan.days.forEach(d=>d.e.forEach(e=>{const m=e.m||guessMuscle(e.n);cnt[m]=(cnt[m]||0)+setsNow(e)}));return cnt}
 const num=n=>Math.round(n).toLocaleString();
 const wkStart=ts=>{const d=new Date(ts);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
 const md=ts=>{const d=new Date(ts);return (d.getMonth()+1)+"/"+d.getDate()};
@@ -427,10 +429,10 @@ function freshIfDifferent(e,nn){
 function refreshPM(){const pm=$("#pm");if(pm)pm.outerHTML=planMuscles()}
 function planMuscles(){
   const cnt=plannedSets(),src={},n=S.plan.days.length;
-  S.plan.days.forEach(d=>d.e.forEach(e=>{const m=e.m||guessMuscle(e.n);(src[m]=src[m]||[]).push(`${e.n} ${e.s} (${d.n})`)}));
+  S.plan.days.forEach(d=>d.e.forEach(e=>{const m=e.m||guessMuscle(e.n);{const k=setsNow(e);(src[m]=src[m]||[]).push(`${e.n} ${k} (${d.n}${k!==e.s?`, up from ${e.s}`:""})`)}}));
   const rows=MUS.filter(m=>(m!=="Core"&&m!=="Other")||cnt[m]);
   const mx=Math.max(25,...rows.map(m=>cnt[m]||0)),pct=v=>(v/mx*100).toFixed(1)+"%";
-  return `<div class="card" id="pm"><div class="nm">Weekly sets per muscle</div><div class="mut">What this plan gives each muscle if you do all ${n} day${n>1?"s":""} once a week. Shaded zone is the 10–20 target. Tap a muscle to see where its sets come from.</div>`+
+  return `<div class="card" id="pm"><div class="nm">Weekly sets per muscle</div><div class="mut">What this plan gives each muscle if you do all ${n} day${n>1?"s":""} once a week. Lifts that add sets count the sets they're up to now. Shaded zone is the 10–20 target. Tap a muscle to see where its sets come from.</div>`+
     rows.map(m=>{const v=cnt[m]||0,lab=v<10?"Low":v>20?"High":"✓ Good";
       return `<div class="ms" data-tip="${esc(m)}: ${v?esc(src[m].join(" · ")):"no exercises"}"><span>${m}</span><svg width="100%" height="14" role="img" aria-label="${m}: ${v} sets a week"><rect x="${pct(10)}" y="0" width="${(10/mx*100).toFixed(1)}%" height="14" rx="3" style="fill:color-mix(in srgb,var(--ac) 14%,transparent)"/>${v?`<rect x="0" y="3" width="${pct(v)}" height="8" rx="4" style="fill:var(--ac)"/>`:""}</svg><span class="n">${v} <span class="mut">${lab}</span></span></div>`}).join("")+
     `<div class="tip">Compound lifts count toward their main muscle only.</div></div>`;
