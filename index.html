@@ -147,7 +147,7 @@ const DEF_RAW=[
 {n:"Upper B",e:[["Incline DB press",3,"8-12",5],["Cable / seated row",3,"8-12",5],["Lateral raise",3,"12-15",2.5],["Pulldown (new grip)",3,"8-12",5],["Rear delt / face pull",2,"12-15",2.5],["Curls",2,"10-15",2.5],["Triceps extension",2,"10-15",2.5]]},
 {n:"Lower B",e:[["Leg press / hack squat",3,"8-12",10],["Hip thrust / deadlift",3,"6-10",10],["Leg extension",2,"10-15",5],["Leg curl",2,"10-15",5],["Seated calf raise",3,"12-15",5]]}];
 const defPlan=()=>({days:DEF_RAW.map(d=>({n:d.n,e:d.e.map(x=>({id:rid(),n:x[0],s:x[1],r:x[2],i:x[3]}))}))});
-const CFG={wu:true,wun:3,mode:"double",acc:false,mts:0,dl:true,pct:10,miss:2,stall:3,u:"lb",rest:90,snd:true,mins:60};
+const CFG={wu:true,wun:3,mode:"double",acc:false,mts:0,dl:true,pct:10,miss:2,stall:3,u:"lb",rest:90,snd:true,mins:60,sheetUrl:""};
 
 /* ---------- state ---------- */
 let S={plan:defPlan(),cfg:{...CFG},log:[],bw:[]};
@@ -191,7 +191,7 @@ function savePlan(){
     cloud.F.setDoc(cloud.uref,{plan:S.plan,cfg:S.cfg,bw:S.bw}).catch(e=>stat("Couldn't save plan: "+(e.code||e.message)))},400);}
   else saveLocal();
 }
-function saveLocal(){lsSet("liftlog",{plan:S.plan,cfg:S.cfg,log:S.log,bw:S.bw});stat(guest?"Guest · saved on this device only":"Saved on this device")}
+function saveLocal(){lsSet("liftlog",{plan:S.plan,cfg:S.cfg,log:S.log,bw:S.bw});stat(guest?"Guest · saved on this device only":"Saved on this device");queueSheetSync()}
 function addWorkouts(list){
   if(cloud){
     const {F,db,col}=cloud;
@@ -365,6 +365,7 @@ function settings(){
   `<div class="card"><div class="set"><span>Deload when stuck</span><button class="btn sec sm" data-dl="1">${c.dl?"On":"Off"}</button></div><div class="set"><span>Misses in a row before deload</span><input type="number" inputmode="numeric" data-cfg="miss" value="${c.miss}"></div><div class="set"><span>Sessions without progress before deload</span><input type="number" inputmode="numeric" min="0" data-cfg="stall" value="${c.stall}"></div><div class="set"><span>Deload amount (%)</span><input type="number" inputmode="decimal" data-cfg="pct" value="${c.pct}"></div><div class="mut">Stall deloads: 0 turns them off. Taking a deload starts the count over.</div><div class="set"><span>Units</span><button class="btn sec sm" data-u="1">${c.u}</button></div><div class="mut">Switching units changes the label only. It doesn't convert weights you've already logged.</div></div>`+
   `<div class="card"><div class="nm">Warm-up</div><div class="set"><span>Warm-up sets</span><button class="btn sec sm" data-wuon="1">${c.wu?"On":"Off"}</button></div>${c.wu?`<div class="set"><span>Ramp-up sets</span><select data-cfg="wun" aria-label="Ramp-up sets">${[1,2,3].map(n=>`<option ${Math.min(3,c.wun)===n?"selected":""}>${n}</option>`).join("")}</select></div>`:""}<div class="mut">Shown above the first big lift of the day, worked out from its weight. Just for checking off: never saved or used for progression.</div></div>`+
   `<div class="card"><div class="nm">Rest timer</div><div class="mut" style="margin-top:4px">Starts each time you check off a set. Tap the timer to stop it early.</div><div class="set"><span>Rest time (seconds)</span><input type="number" inputmode="numeric" min="0" step="15" data-cfg="rest" value="${c.rest}"></div><div class="set"><span>Time available per workout (min)</span><input type="number" inputmode="numeric" min="0" step="5" data-cfg="mins" value="${c.mins}"></div><div class="set"><span>Sound when done</span><button class="btn sec sm" data-snd="1">${c.snd?"On":"Off"}</button></div><div class="mut">${c.rest?"That's "+fmtT(c.rest)+". ":""}Set rest to 0 to turn the timer off, and time available to 0 to stop flagging long workouts in Stats. On iPhone the sound won't play while the phone is on silent or the app isn't open.</div></div>`+
+  `<div class="card"><div class="nm">Google Sheet sync</div><div class="mut" style="margin:4px 0">Copies every workout into a Google Sheet in your Drive, and keeps it up to date when you edit or delete one. Paste the web app link from the README's sheet setup steps.</div><input id="shurl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" aria-label="Sheet web app link" value="${esc(c.sheetUrl||"")}" style="width:100%;margin-top:6px"><div class="btns"><button class="btn sec sm" id="shsave">Save link</button>${c.sheetUrl?`<button class="btn sec sm" id="shnow">Sync now</button><button class="btn sec sm" id="shoff">Turn off</button>`:""}</div><div class="mut" id="shst" style="margin-top:6px">${esc(sheetStatus())}</div></div>`+
   `<div class="card"><div class="nm">Backup</div><div class="mut" style="margin:4px 0">Download a copy of your plan and log, or load one back in. Also accepts lift-log-data.json from the old GitHub sync.</div><div class="btns"><button class="btn sec sm" id="exp">Export backup</button><button class="btn sec sm" id="imp">Import backup</button></div></div>`+acct;
 }
 function login(){
@@ -642,12 +643,46 @@ function exportBackup(){
 function importData(v,askPlan){
   if(!v||typeof v!=="object"){alert("That file isn't a Lift Log backup.");return}
   const have=new Set(S.log.map(w=>w.id)),add=normLog(v.log).filter(w=>!have.has(w.id));
-  if(v.plan&&(!askPlan||confirm("Also replace your current plan and settings with the ones in the backup?"))){S.plan=normPlan(v.plan);S.cfg={...CFG,...v.cfg};D={};saveDrafts();savePlan()}
+  if(v.plan&&(!askPlan||confirm("Also replace your current plan and settings with the ones in the backup?"))){S.plan=normPlan(v.plan);S.cfg={...CFG,...v.cfg,sheetUrl:S.cfg.sheetUrl||""};D={};saveDrafts();savePlan()}
   if(Array.isArray(v.bw)&&v.bw.length){const m=new Map(S.bw.map(b=>[dayKey(b.ts),b]));normBW(v.bw).forEach(b=>{if(!m.has(dayKey(b.ts)))m.set(dayKey(b.ts),b)});S.bw=[...m.values()].sort((a,b)=>a.ts-b.ts);savePlan()}
   if(add.length)addWorkouts(add);
   stat(add.length?`Imported ${add.length} workout(s)`:"No new workouts to import");
   render();
 }
+
+/* ---------- Google Sheet sync ---------- */
+// Sends the whole log to a Google Apps Script web app (see apps-script/Code.gs), which rewrites the sheet.
+// The link lives in this person's settings (private to their account), not in this public repo.
+const SHEET_RX=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+let shTimer=null,shBusy=false,shAgain=false,shMsg="";
+const shKey=()=>"liftlog_sheet_"+(user?user.uid:"local");
+function hashStr(s){let h=5381;for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36)+"."+s.length.toString(36)}
+function sheetPayload(){return {app:"lift-log",v:1,unit:S.cfg.u,
+  log:S.log.map(w=>({id:w.id,day:w.day,ts:w.ts,...(w.dur?{dur:w.dur}:{}),ex:w.ex.map(x=>{const t=repsOf(x);
+    return {n:x.n,m:x.m||guessMuscle(x.n),w:x.w||0,t,reps:x.reps||x.d.map(b=>b?t:0),done:doneSets(x),sets:x.d.length,total:totReps(x),...(isDB(x.n)?{db:1}:{}),...(x.pr?{pr:1}:{})}})})),
+  bw:S.bw}}
+function queueSheetSync(force){if(!SHEET_RX.test(S.cfg.sheetUrl||""))return;clearTimeout(shTimer);shTimer=setTimeout(()=>sendSheet(force),force?0:2500)}
+async function sendSheet(force){
+  const url=S.cfg.sheetUrl;if(!SHEET_RX.test(url||"")||(cloud&&!ready))return;
+  if(shBusy){shAgain=true;return}
+  const body=JSON.stringify(sheetPayload()),h=hashStr(url+body),prev=lsGet(shKey())||{};
+  if(!force&&prev.h===h)return;
+  if(!navigator.onLine){shMsg="Waiting for internet to update your sheet.";refreshSheetStatus();return}
+  shBusy=true;shMsg="Updating your sheet…";refreshSheetStatus();
+  const opts={method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body};
+  try{
+    let res=null;
+    try{const r=await fetch(url,opts);res=await r.json()}
+    catch(e){if(!(e instanceof TypeError))throw e;await fetch(url,{...opts,mode:"no-cors"})}   // response unreadable, but the sheet still gets it
+    if(res&&!res.ok)throw new Error(res.error||"the sheet didn't accept it");
+    lsSet(shKey(),{h,at:Date.now()});shMsg="";
+    if(force)toast(res&&res.workouts!=null?`Sheet updated with ${res.workouts} workout${res.workouts===1?"":"s"}`:"Sent to your sheet");
+  }catch(e){shMsg="Couldn't update your sheet: "+(e.message||e)}
+  finally{shBusy=false;refreshSheetStatus();if(shAgain){shAgain=false;queueSheetSync()}}
+}
+function sheetStatus(){if(!S.cfg.sheetUrl)return "Off.";if(shMsg)return shMsg;const p=lsGet(shKey());return p&&p.at?"Last updated "+new Date(p.at).toLocaleString():"Not sent from this device yet."}
+const refreshSheetStatus=()=>{const el=$("#shst");if(el)el.textContent=sheetStatus()};
+window.addEventListener("online",()=>queueSheetSync());
 
 /* ---------- events ---------- */
 document.addEventListener("click",ev=>{
@@ -693,6 +728,12 @@ document.addEventListener("click",ev=>{
   else if(t.id==="bwsave"){const v=parseFloat($("#bwin").value);if(!(v>0)){$("#bwin").focus();return}
     const now=Date.now();S.bw=S.bw.filter(b=>dayKey(b.ts)!==dayKey(now)).concat([{ts:now,w:Math.round(v*10)/10}]).sort((a,b)=>a.ts-b.ts);savePlan()}
   else if(B.bwdel){if(!confirm("Delete this weigh-in?"))return;S.bw=S.bw.filter(b=>b.ts!==+B.bwdel);savePlan()}
+  else if(t.id==="shsave"||t.id==="shoff"){const v=t.id==="shoff"?"":($("#shurl").value||"").trim();
+    if(v&&!SHEET_RX.test(v)){alert("That doesn't look like the web app link. It starts with https://script.google.com/macros/s/ and ends with /exec.");return}
+    if(t.id==="shoff"&&!confirm("Stop copying workouts to your Google Sheet? The sheet keeps what's already in it."))return;
+    S.cfg.sheetUrl=v;shMsg="";try{localStorage.removeItem(shKey())}catch(e){}savePlan();
+    if(v){toast("Link saved. Sending your workouts…");queueSheetSync(true)}else toast("Sheet sync turned off")}
+  else if(t.id==="shnow"){queueSheetSync(true);return}
   else if(t.id==="exp"){exportBackup();return}
   else if(t.id==="imp"){$("#file").click();return}
   else if(t.id==="impl"){const v=oldLocal;oldLocal=null;lsSet("liftlog_imported_"+user.uid,true);importData(v,true);return}
@@ -769,12 +810,14 @@ async function startFirebase(){
       const v=snap.data();S.plan=normPlan(v.plan);S.cfg={...CFG,...v.cfg};S.bw=normBW(v.bw);
       if(planNeedsIds(v.plan)||fitAll())savePlan();
       gotPlan=true;check();
+      if(!snap.metadata.hasPendingWrites&&!snap.metadata.fromCache)queueSheetSync();
     },e=>stat("Sync error: "+(e.code||e.message))));
     unsub.push(Fs.onSnapshot(Fs.query(col,Fs.orderBy("ts")),{includeMetadataChanges:true},snap=>{
       S.log=snap.docs.map(d=>({...d.data(),id:d.id}));
       const m=snap.metadata;
       stat(m.hasPendingWrites?(navigator.onLine?"Saving…":"Offline: changes will sync when you're back online"):m.fromCache?"Offline: showing your last synced data":"Synced · "+u.email);
       gotLog=true;check();
+      if(!m.hasPendingWrites&&!m.fromCache)queueSheetSync();
     },e=>stat("Sync error: "+(e.code||e.message))));
   });
 }
