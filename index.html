@@ -219,16 +219,18 @@ const autoPK=e=>isCompound(e.n)?"w":"s";
 const accOn=()=>S.cfg.acc&&(S.cfg.mode==="double"||S.cfg.mode==="linear");
 function modeOf(e){return accOn()&&(e.p||autoPK(e))==="s"?"sets":S.cfg.mode}
 function sug(e){const c=S.cfg,md=modeOf(e),[lo,hi]=rng(e),dbl=md==="double",base={w:"",t:dbl?lo:null,s:e.s};
-const l=last(e);if(!l||!l[0].w)return {...base,m:"First time: pick a weight that leaves 1-2 reps in the tank"};
-if(md==="off")return {...base,w:l[0].w,t:null,m:`Last: ${l[0].w} ${c.u}`};
+const l=last(e),bwl=isBW(e.n);
+if(!l||(!l[0].w&&!bwl))return {...base,m:bwl?"First time: bodyweight only. Leave the weight empty":"First time: pick a weight that leaves 1-2 reps in the tank"};
+if(md==="off")return {...base,w:l[0].w,t:null,m:`Last: ${fw(l[0].w,e.n)}${bwl?"":" "+c.u}`};
 const x=l[0],ok=x.d.length>0&&x.d.every(Boolean),t0=x.t||(dbl?lo:null),n=x.d.length;
 let miss=0;for(let i=l[1];i>=0;i--){const p=S.log[i].ex.find(z=>same(z,e));if(!p)continue;if(p.w===x.w&&!p.d.every(Boolean)&&(p.t||null)===(x.t||null))miss++;else break}
-if(c.dl&&c.stall>0){const pg=progressOf(e);if(pg.since>=c.stall){const w=r25(x.w*(1-c.pct/100));return {...base,w,m:`No progress in ${pg.since} sessions. Deload to ${w}`}}}
-if(!ok){if(c.dl&&miss>=c.miss){const w=r25(x.w*(1-c.pct/100));return {...base,w,m:`Missed ${miss}× at ${x.w}. Deload to ${w}`}}
-return {...base,w:x.w,t:t0,s:n,m:`Last: ${x.w}${t0?" × "+t0:""}, missed some sets. Repeat`}}
-if(dbl){if(t0<hi)return {...base,w:x.w,t:t0+1,m:`Last: ${x.w} × ${t0} ✓. Add a rep`};return {...base,w:x.w+e.i,t:lo,m:`Hit ${hi} reps ✓. Add ${e.i}, back to ${lo}`}}
-if(md==="sets"){if(n<e.s+2)return {...base,w:x.w,s:n+1,m:`Last: ${x.w} × ${n} sets ✓. Add a set`};return {...base,w:x.w+e.i,m:`Max sets hit ✓. Add ${e.i}, back to ${e.s} sets`}}
-return {...base,w:x.w+e.i,m:`Last: ${x.w} ✓ all sets. Add ${e.i}`}}
+const W=v=>fw(v,e.n),canDL=x.w>0;   // nothing to take off at bodyweight
+if(c.dl&&c.stall>0&&canDL){const pg=progressOf(e);if(pg.since>=c.stall){const w=r25(x.w*(1-c.pct/100));return {...base,w,m:`No progress in ${pg.since} sessions. Deload to ${w}`}}}
+if(!ok){if(c.dl&&canDL&&miss>=c.miss){const w=r25(x.w*(1-c.pct/100));return {...base,w,m:`Missed ${miss}× at ${x.w}. Deload to ${w}`}}
+return {...base,w:x.w,t:t0,s:n,m:`Last: ${W(x.w)}${t0?" × "+t0:""}, missed some sets. Repeat`}}
+if(dbl){if(t0<hi)return {...base,w:x.w,t:t0+1,m:`Last: ${W(x.w)} × ${t0} ✓. Add a rep`};return {...base,w:x.w+e.i,t:lo,m:`Hit ${hi} reps ✓. Add ${e.i}, back to ${lo}`}}
+if(md==="sets"){if(n<e.s+2)return {...base,w:x.w,s:n+1,m:`Last: ${W(x.w)} × ${n} sets ✓. Add a set`};return {...base,w:x.w+e.i,m:`Max sets hit ✓. Add ${e.i}, back to ${e.s} sets`}}
+return {...base,w:x.w+e.i,m:`Last: ${W(x.w)} ✓ all sets. Add ${e.i}`}}
 
 /* ---------- progress per lift ---------- */
 const totReps=x=>x.reps?x.reps.reduce((a,v)=>a+v,0):doneSets(x)*repsOf(x);
@@ -237,7 +239,7 @@ const totReps=x=>x.reps?x.reps.reduce((a,v)=>a+v,0):doneSets(x)*repsOf(x);
 function progressOf(e){let bw=0,br=0,lastW=null,since=0,kind="",n=0;
   // After you change how a lift progresses, its first session is a fresh baseline (so the switch can't count as a stall).
   const b=Math.max(S.cfg.mts||0,e.pt||0);let cross=b>0;
-  for(const w of S.log)for(const x of w.ex){if(!same(x,e)||!x.w||!doneSets(x))continue;n++;const r=totReps(x);
+  for(const w of S.log)for(const x of w.ex){if(!same(x,e)||(!x.w&&!isBW(e.n))||!doneSets(x))continue;n++;const r=totReps(x);
     if(cross&&w.ts>=b){cross=false;bw=x.w;br=r;since=0;kind="reset";lastW=x.w;continue}
     if(lastW===null||x.w>bw){bw=x.w;br=r;since=0;kind="up"}
     else if(x.w<lastW){bw=x.w;br=r;since=0;kind="reset"}
@@ -274,7 +276,7 @@ function importBanner(){
 /* ---------- warm-up (never saved, never used for progression) ---------- */
 let wuOpen=false;
 const WU_STEPS={1:[[.6,5]],2:[[.5,8],[.75,3]],3:[[.5,8],[.7,5],[.85,3]]};
-function wuLift(d){return d.e.find(e=>isCompound(e.n))}
+function wuLift(d){return d.e.find(e=>isCompound(e.n)&&!isBW(e.n))}
 function wuSets(work){const st=S.cfg.u==="kg"?2.5:5,out=[];   // round to the smallest plate pair most gyms have
   for(const [p,reps] of WU_STEPS[Math.min(3,Math.max(1,Math.round(S.cfg.wun)||3))]){const w=Math.round(work*p/st)*st;
     if(w>0&&w<work&&!out.some(o=>o.w===w))out.push({p,w,reps})}
@@ -294,8 +296,8 @@ function train(){
   const d=S.plan.days[tab],dr=D[tab]||{};
   if(!d.e.length){$("#main").innerHTML=dayPicker()+importBanner()+`<div class="card mut">No exercises on this day yet. Add some in Edit plan.</div>`;return}
   const h=d.e.map(e=>{const s=sug(e),r=dr[e.id]||{d:[]},wv=r.w!==undefined?r.w:s.w;
-  return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${tgtOf(e,s)} reps</div></div>
-<span class="tms" data-slot="${e.id}">${tmHTML(e.id)}</span><input class="w" type="number" inputmode="decimal" step="any" placeholder="${S.cfg.u}${isDB(e.n)?" each":""}" aria-label="Weight for ${esc(e.n)}${isDB(e.n)?", per dumbbell":""}" value="${esc(wv)}" data-w="${e.id}"></div>
+  return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${tgtOf(e,s)} reps${isBW(e.n)?" · bodyweight":""}</div></div>
+<span class="tms" data-slot="${e.id}">${tmHTML(e.id)}</span><input class="w" type="number" inputmode="decimal" step="any" placeholder="${isBW(e.n)?"BW":S.cfg.u+(isDB(e.n)?" each":"")}" aria-label="${isBW(e.n)?"Added weight for "+esc(e.n)+", empty for bodyweight only":"Weight for "+esc(e.n)+(isDB(e.n)?", per dumbbell":"")}" value="${esc(isBW(e.n)&&!+wv?"":wv)}" data-w="${e.id}"></div>
 <div class="hint">${esc(s.m)}</div><div class="sets">${Array.from({length:s.s},(_,j)=>chkHTML(repVal(r.d[j],tgtOf(e,s)),tgtOf(e,s),e.id,j)).join("")}</div></div>`}).join("");
   $("#main").innerHTML=dayPicker()+importBanner()+wuHTML()+h+`<div class="mut" style="margin:2px 6px 4px;text-align:center">Tap a set once when you hit every rep. Fell short? Tap again to count down to the reps you got.</div><button class="btn" id="fin">Finish workout</button>`;
 }
@@ -307,7 +309,7 @@ function startEdit(id){const w=S.log.find(q=>q.id===id);if(!w)return;edId=id;
 function edChk(v,t,k,j){const full=v>=t;return `<button class="chk wuc ${full?"on":v?"part":""}" data-hx="${k}" data-hj="${j}" aria-label="Set ${j+1}: ${v?v+" of "+t+" reps":"not done"}">${full?"✓":v||""}</button>`}
 function editCard(s){const u=S.cfg.u;
   return `<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}</div></div>`+
-  s.ex.map((x,k)=>{const b=edBuf.ex[k];return `<div class="edx"><div class="row"><span style="font-weight:600">${esc(x.n)}</span><input class="ew" type="number" inputmode="decimal" step="any" placeholder="${u}" aria-label="Weight for ${esc(x.n)}" value="${esc(b.w)}" data-hw="${k}"></div>
+  s.ex.map((x,k)=>{const b=edBuf.ex[k];return `<div class="edx"><div class="row"><span style="font-weight:600">${esc(x.n)}</span><input class="ew" type="number" inputmode="decimal" step="any" placeholder="${isBW(x.n)?"BW":u}" aria-label="Weight for ${esc(x.n)}" value="${esc(b.w)}" data-hw="${k}"></div>
 <div class="sets" style="margin-top:8px">${b.reps.map((v,j)=>edChk(v,b.tg,k,j)).join("")}</div></div>`}).join("")+
   `<div class="set" style="margin-top:12px"><span>Workout length (min)</span><input type="number" inputmode="numeric" min="0" placeholder="–" value="${esc(edBuf.dur)}" data-hd="1"></div>
 <div class="mut" style="margin-top:6px">Tap a set to cycle: full, then one rep fewer each tap, then empty.</div>
@@ -323,7 +325,7 @@ function hist(){
   if(!S.log.length){$("#main").innerHTML=seg+importBanner()+`<div class="card mut">No workouts logged yet.</div>`;return}
   if(hv==="stats"){$("#main").innerHTML=seg+statsView();return}
   $("#main").innerHTML=seg+importBanner()+S.log.slice().reverse().map(s=>s.id===edId&&edBuf?editCard(s):`<div class="card"><div class="row"><div class="nm">${esc(s.day)}</div><div class="mut">${esc(fmtDate(s.ts))}${s.dur?" · "+fmtDur(s.dur):""}</div></div>`+
-  s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}${x.pr?` <span class="pb">🏆 New best</span>`:""}</span><span>${x.w||"–"} ${S.cfg.u}${repsText(x)} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
+  s.ex.map(x=>`<div class="row mut" style="margin-top:4px"><span>${esc(x.n)}${x.pr?` <span class="pb">🏆 New best</span>`:""}</span><span>${isBW(x.n)?(x.w?"BW + "+x.w+" "+S.cfg.u:"BW"):(x.w||"–")+" "+S.cfg.u}${repsText(x)} · <span class="${x.d.every(Boolean)?"ok":"no"}">${x.d.filter(Boolean).length}/${x.d.length}</span></span></div>`).join("")+
   `<div class="btns" style="margin-top:10px"><button class="btn sec sm" data-ed="${esc(s.id)}">Edit</button><button class="btn sec sm" data-del="${esc(s.id)}">Delete</button></div></div>`).join("");
 }
 // Typical choices for each plan box. Your current value is always kept, and "Other…" lets you type anything.
@@ -432,6 +434,12 @@ const bestReps=x=>x.reps?Math.max(0,...x.reps):(x.d.some(Boolean)?repsOf(x):0);
 // Estimated 1-rep max from your best set of 1-10 reps (the formula gets unreliable above 10)
 // Dumbbell lifts are logged as the weight of one dumbbell.
 const isDB=n=>/\bdbs?\b|dumb+bells?/i.test(n);
+// Bodyweight lifts: 0 = just bodyweight, anything else = weight added (belt, vest, dumbbell).
+// Assisted/machine versions and pulldowns are left out: there the number isn't added weight.
+const isBW=n=>/\b(pull|chin)[\s-]?ups?\b|\bdips?\b|\bpush[\s-]?ups?\b|\binverted rows?\b|\bmuscle[\s-]?ups?\b/i.test(n)&&!/assist|machine|pull\s?-?downs?|\bband/i.test(n);
+const fw=(w,n)=>isBW(n)?(w>0?"BW+"+w:"BW"):w;   // weight as shown in hints and History
+// Your logged bodyweight on a given day (closest earlier weigh-in, else the first one).
+const bwAt=ts=>{let v=0;for(const b of S.bw){if(b.ts<=ts+864e5)v=b.w;else break}return v||(S.bw[0]&&S.bw[0].w)||0};
 const e1Of=x=>{const rs=x.reps?x.reps.filter(v=>v>0&&v<=10):(bestReps(x)>0&&bestReps(x)<=10?[bestReps(x)]:[]);return rs.length?x.w*(1+Math.max(...rs)/30):0};
 // Main compound lifts only; an estimated max for curls or pushdowns isn't meaningful.
 const isCompound=n=>{n=n.toLowerCase();return !/curl|extension|raise|fly|flye|crossover|pec deck|push.?down|kickback|face pull|shrug|calf|crunch|plank|lateral|rear delt|abduct|adduct|skull|pullover|pull.?over/.test(n)
@@ -448,8 +456,10 @@ const bar=(x,y,w,h,r)=>{r=Math.min(r,w/2,h);return `M${x},${y+h}V${y+r}Q${x},${y
 
 // Renaming to what looks like a different exercise (different muscle): offer a fresh history.
 function freshIfDifferent(e,nn){
-  const was=e.n;if(!nn.trim()||nn===was||sameMuscle(nn,was)||!last(e))return;
-  if(confirm(`Start “${nn}” with a fresh history?\n\nIt looks like a different exercise from “${was}”. Tap Cancel if you only renamed it.`)){e.id=rid();delete e.m}
+  const was=e.n,bwSwitch=isBW(nn)!==isBW(was);if(!nn.trim()||nn===was||(!bwSwitch&&sameMuscle(nn,was))||!last(e))return;
+  const why=bwSwitch?(isBW(nn)?`“${nn}” is a bodyweight lift, so the weight you enter means weight added on top of you. Old weights from “${was}” wouldn't mean the same thing.`:`“${was}” was a bodyweight lift, so its weights were added weight, not the full load.`)
+    :`It looks like a different exercise from “${was}”.`;
+  if(confirm(`Start “${nn}” with a fresh history?\n\n${why} Tap Cancel to keep the old history.`)){e.id=rid();delete e.m}
 }
 function refreshPM(){const pm=$("#pm");if(pm)pm.outerHTML=planMuscles()}
 function planMuscles(){
@@ -515,14 +525,16 @@ function statsView(){
     `<div class="tip">Tap a muscle for details. Plan your weekly targets in Plan.</div></div>`;
 
   // ----- main lifts: estimated 1-rep max, and strength vs bodyweight -----
-  const list=[];uniq.filter(e=>isCompound(e.n)).forEach(e=>{const p=S.log.flatMap(w=>w.ex.filter(x=>same(x,e)&&x.w).map(x=>({ts:w.ts,v:e1Of(x)}))).filter(q=>q.v>0);if(p.length)list.push({e,pts:p})});
+  const list=[];let bwSkipped=0;uniq.filter(e=>isCompound(e.n)).forEach(e=>{const bwl=isBW(e.n);
+    const p=S.log.flatMap(w=>w.ex.filter(x=>same(x,e)&&(x.w||bwl)).map(x=>({ts:w.ts,v:bwl?(bwAt(w.ts)?e1Of({...x,w:bwAt(w.ts)+(x.w||0)}):0):e1Of(x)}))).filter(q=>q.v>0);
+    if(p.length)list.push({e,pts:p});else if(bwl&&!S.bw.length&&S.log.some(w=>w.ex.some(x=>same(x,e))))bwSkipped++});
   const spark=(pts,per="")=>{const p=pts.slice(-12),lo=Math.min(...p.map(q=>q.v)),hi=Math.max(...p.map(q=>q.v)),sw=96,sh=34,
       X=i=>p.length<2?sw/2:4+i*(sw-8)/(p.length-1),Y=v=>hi===lo?sh/2:sh-4-(v-lo)/(hi-lo)*(sh-8);
     return `<svg width="${sw}" height="${sh}" role="img" aria-label="Trend">${p.length>1?`<polyline points="${p.map((q,i)=>X(i)+","+Y(q.v)).join(" ")}" style="fill:none;stroke:var(--ac);stroke-width:2" stroke-linejoin="round" stroke-linecap="round"/>`:""}`+
       p.map((q,i)=>`<g data-tip="${md(q.ts)}: ~${num(q.v)} ${u}${per}"><circle cx="${X(i)}" cy="${Y(q.v)}" r="10" fill="transparent"/>${i===p.length-1?`<circle cx="${X(i)}" cy="${Y(q.v)}" r="4" style="fill:var(--ac);stroke:var(--base);stroke-width:2"/>`:""}</g>`).join("")+`</svg>`};
-  const e1=`<div class="card"><div class="nm">Main lifts: estimated 1-rep max</div><div class="mut">Weight × (1 + reps ÷ 30) from your best set of 10 reps or fewer. Compound lifts only. Dumbbell lifts show one dumbbell, as you log them.${latest?" Under the name: your max compared to your bodyweight.":" Log your bodyweight to see strength relative to it."}</div>`+
+  const e1=`<div class="card"><div class="nm">Main lifts: estimated 1-rep max</div><div class="mut">Weight × (1 + reps ÷ 30) from your best set of 10 reps or fewer. Compound lifts only. Dumbbell lifts show one dumbbell, as you log them. Pull-ups, dips and other bodyweight lifts count your bodyweight plus anything added.${bwSkipped?" Log your bodyweight above to include them.":""}${latest?" Under the name: your max compared to your bodyweight.":" Log your bodyweight to see strength relative to it."}</div>`+
     (list.length?list.map(({e,pts})=>{const cur=pts[pts.length-1].v,d=Math.round(cur-pts[0].v),db=isDB(e.n);
-      const sub=db?"Per dumbbell"+(latest?` · ${(2*cur/latest.w).toFixed(2)}× bodyweight (both)`:""):latest?(cur/latest.w).toFixed(2)+"× bodyweight":"Best ~"+num(Math.max(...pts.map(q=>q.v)))+" "+u;
+      const sub=isBW(e.n)?"Bodyweight + added"+(latest?` · ${(cur/latest.w).toFixed(2)}× bodyweight`:""):db?"Per dumbbell"+(latest?` · ${(2*cur/latest.w).toFixed(2)}× bodyweight (both)`:""):latest?(cur/latest.w).toFixed(2)+"× bodyweight":"Best ~"+num(Math.max(...pts.map(q=>q.v)))+" "+u;
       return `<div class="e1"><div><div style="font-weight:600">${label(e)}</div><div class="mut">${sub}</div></div>${spark(pts,db?" per dumbbell":"")}<div class="v">${num(cur)}<div class="mut ${d>0?"up":d<0?"dn":""}" style="font-weight:500">${d>0?"+":""}${d}</div></div></div>`}).join("")
       :`<div class="mut" style="margin-top:8px">Log a compound lift (press, squat, deadlift, row, pull-up…) to see this.</div>`)+`<div class="tip">Small number = change since your first session. Tap a point for that day.</div></div>`;
 
@@ -586,9 +598,9 @@ function nextDay(){
 /* ---------- personal bests ---------- */
 // A best = heavier than ever before, or more reps at your heaviest weight. Needs at least one completed set.
 function isPB(x,e){
-  if(!x.w||!bestReps(x))return false;
+  const bwl=isBW(e.n);if((!x.w&&!bwl)||!bestReps(x))return false;
   let bw=0,bt=0,seen=false;
-  for(const w of S.log)for(const p of w.ex){if(!same(p,e)||!p.w||!bestReps(p))continue;seen=true;
+  for(const w of S.log)for(const p of w.ex){if(!same(p,e)||(!p.w&&!bwl)||!bestReps(p))continue;seen=true;
     if(p.w>bw){bw=p.w;bt=bestReps(p)}else if(p.w===bw)bt=Math.max(bt,bestReps(p))}
   return seen&&(x.w>bw||(x.w===bw&&bestReps(x)>bt));
 }
