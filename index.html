@@ -759,9 +759,9 @@ if(!AI_MODELS.some(m=>m[0]===AI.model))AI.model=AI_MODELS[0][0];
 const aiSaveCfg=()=>lsSet("liftlog_ai",AI);
 let C=null,aiBusy=null,aiQ="",aiErr="",aiSDKp=null;
 const cKey=()=>"liftlog_coach_"+(user?user.uid:"local");
-function coachLoad(){const k=cKey();if(!C||C.k!==k){const v=lsGet(k)||{};C={k,msgs:Array.isArray(v.msgs)?v.msgs:[],props:v.props||{},notes:v.notes||[],snap:v.snap||""}}return C}
-const coachSave=()=>lsSet(C.k,{msgs:C.msgs,props:C.props,notes:C.notes,snap:C.snap});
-function aiClear(){coachLoad();C.msgs=[];C.props={};C.notes=[];C.snap="";aiErr="";coachSave()}
+function coachLoad(){const k=cKey();if(!C||C.k!==k){const v=lsGet(k)||{};C={k,msgs:Array.isArray(v.msgs)?v.msgs:[],props:v.props||{},notes:v.notes||[],snap:v.snap||"",md:v.md||""}}return C}
+const coachSave=()=>lsSet(C.k,{msgs:C.msgs,props:C.props,notes:C.notes,snap:C.snap,md:C.md});
+function aiClear(){coachLoad();C.msgs=[];C.props={};C.notes=[];C.snap="";C.md="";aiErr="";coachSave()}
 const aiSDK=()=>aiSDKp||(aiSDKp=import("./anthropic-sdk.js").then(m=>m.default).catch(e=>{aiSDKp=null;throw e}));
 
 const AI_SYS=`You are the coach inside Lift Log, a strength-training log app. You help the person using it with their training: programming, progression, exercise choice and swaps, sets and reps, deloads, recovery, warm-ups, technique cues, and why the app suggests what it does.
@@ -777,7 +777,7 @@ How the app progresses a lift after a session where every set was completed:
 - Manual: no suggestions.
 With "accessories add sets first" on, compound lifts use the main style and the others add sets first; each lift can be switched in the plan. Lifts that progress by sets use a single rep number; the others use a rep range. Missed sets mean repeat the weight. Deloads take a percentage off after a number of misses in a row, or after a number of sessions without progress. Bodyweight lifts (pull-ups, dips, push-ups and similar) log added weight only, and progress reps first, then added weight. Dumbbell weights are per dumbbell.
 
-Changing the plan: you can't change anything yourself. Call propose_changes when the person asks for a change, and also whenever your answer recommends specific changes to their plan: put them on a card in that same reply instead of asking whether to set them up. The card is the question. The app shows it with Apply and Not now buttons, and nothing changes until they tap Apply. Only hold back the card when you still need an answer from them to know what to change. Explain the reasoning briefly in words, then call it; after calling it, add at most one short sentence. If you end a reply with a question, make it one they can answer with a plain yes or no where you can, because the app shows Yes and No thanks buttons for it. Lines starting with [App] report what the person did with a card.
+Changing the plan: you can't change anything yourself. Call propose_changes when the person asks for a change, and also whenever your answer recommends specific changes to their plan: put them on a card in that same reply instead of asking whether to set them up. The card is the question. The app shows it with Apply and Not now buttons, and nothing changes until they tap Apply. Only hold back the card when you still need an answer from them to know what to change. Explain the reasoning briefly in words, then call it; after calling it, add at most one short sentence. If you end a reply with a question, make it one they can answer with a plain yes or no where you can, because the app shows Yes and No thanks buttons for it. Lines starting with [App] report what the person did with a card, and which part of the app they are in: Lifting or Running. One chat covers both. When a question could be about either, like "what should I change?" or "how am I doing?", answer about the part they are in; bring in the other when it matters, such as heavy leg work near a hard run.
 
 Running: the person may also be training for a race in the app's Running mode; the RUNNING section of <app_data> has the race, run days and leg days, starting point, pace ranges, every plan week and their recent runs with how hard each felt (1 to 10). How the app plans: about 80% easy running and one quality session a week (strides early on, then tempo and intervals in turn, race-pace work late), weekly miles up at most 10%, a cutback every 4th week, the long run building toward 10 to 12 miles for a half marathon, and a 2-week taper. Long runs and hard sessions are kept off the day before leg day. Each finished week sets up the next: it builds if it went well, repeats if they ran under 90% of the miles or runs felt harder than planned, and eases back if they ran under 75% or something felt very hard. Missed miles are never added back. A run rated 9 or 10 turns a hard session in the next 2 days into an easy run. Paces come from recent runs. To change the running plan, use the running changes in propose_changes; prefer changing single days (override_run, with run_type rest to drop a run) or the starting point over fighting the app's week-to-week rules. Dates are YYYY-MM-DD and weekdays are Mon to Sun.
 
@@ -943,13 +943,14 @@ function aiErrText(A,err){
   return "Something went wrong: "+(err&&err.message||err)}
 function aiStop(){if(aiBusy&&aiBusy.stream)aiBusy.stopped=true,aiBusy.stream.abort()}
 async function aiSend(q){q=String(q||"").trim();if(!q||aiBusy||!AI.key)return;coachLoad();
-  const before={n:C.msgs.length,notes:[...C.notes],snap:C.snap,props:Object.keys(C.props)};
+  const before={n:C.msgs.length,notes:[...C.notes],snap:C.snap,props:Object.keys(C.props),md:C.md};
+  if(C.md!==mode){C.notes.push(`[App] The person is in the ${mode==="run"?"Running":"Lifting"} part of the app.`);C.md=mode}
   const content=[],snap=aiSnapshot(),h=aiHash(snap);
   if(h!==C.snap||!C.msgs.length){content.push({type:"text",text:`<app_data>\nToday is ${new Date().toDateString()}.\n${snap}\n</app_data>`});C.snap=h}
   if(C.notes.length){content.push({type:"text",text:C.notes.join("\n")});C.notes=[]}
   content.push({type:"text",text:q});C.msgs.push({role:"user",content});
   aiQ="";const ta=$("#aiq");if(ta){ta.value="";aiGrow()}aiErr="";aiBusy={text:"",stream:null};coachSave();aiDraw();
-  const undo=msg=>{C.msgs.length=before.n;C.notes=before.notes;C.snap=before.snap;for(const k of Object.keys(C.props))if(!before.props.includes(k))delete C.props[k];
+  const undo=msg=>{C.msgs.length=before.n;C.notes=before.notes;C.snap=before.snap;C.md=before.md;for(const k of Object.keys(C.props))if(!before.props.includes(k))delete C.props[k];
     aiErr=msg;aiQ=q;const t=$("#aiq");if(t){t.value=q;aiGrow()}};
   let A;
   try{A=await aiSDK()}catch(e){undo("Couldn't load the coach. Check your connection and try again.");aiBusy=null;coachSave();aiDraw();return}
