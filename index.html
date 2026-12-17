@@ -162,6 +162,7 @@ body.coach{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 .done.n{color:var(--mut);background:color-mix(in srgb,var(--tx) 7%,transparent)}
 #aic{position:fixed;left:50%;transform:translateX(-50%);width:min(calc(100vw - 24px),536px);bottom:calc(max(8px,env(safe-area-inset-bottom,0px) - 12px) + 74px);z-index:9}
 #aic[hidden]{display:none}
+body.kb .tb{display:none}body.kb #aic{bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - 12px))}body.kb #aic .lim{display:none}
 #aic .lim{text-align:center;font-size:11.5px;color:var(--mut);margin-bottom:6px}
 .cbox{display:flex;gap:8px;align-items:flex-end;padding:6px 6px 6px 16px;border-radius:26px;background:var(--glass2);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:var(--sh),inset 0 1px 0 var(--edge)}
 .cbox textarea{flex:1;resize:none;border:0;background:none;color:var(--tx);font:inherit;line-height:1.35;padding:9px 0;max-height:132px;outline:none}
@@ -424,7 +425,7 @@ function login(){
 <button class="btn sec" type="button" id="guest">Continue as guest</button></div>`;
 }
 function render(){
-  pendingRender=false;$("#tb").innerHTML="";$("#aic").hidden=true;document.body.classList.remove("coach");
+  pendingRender=false;$("#tb").innerHTML="";$("#aic").hidden=true;document.body.classList.remove("coach","kb");
   const locked=cloud===null&&window.__needAuth;   // accounts configured but not signed in
   $("#mb").hidden=!!locked||(cloud&&!ready);
   const mn=$("#menu");mn.hidden=!menuOpen||locked;
@@ -926,7 +927,7 @@ function aiGrow(){const t=$("#aiq");if(!t)return;t.style.height="auto";t.style.h
 const modelName=id=>(AI_MODELS.find(m=>m[0]===id)||AI_MODELS[0])[1].split(" · ")[1];
 function coach(){
   if(!AI.key){$("#main").innerHTML=aiSetupHTML();return}
-  coachLoad();document.body.classList.add("coach");const ic=$("#aic");ic.hidden=false;const ta=$("#aiq");if(ta.value!==aiQ){ta.value=aiQ;aiGrow()}aiBtn();
+  coachLoad();document.body.classList.add("coach");const ic=$("#aic");ic.hidden=false;const ta=$("#aiq");if(ta.value!==aiQ){ta.value=aiQ;aiGrow()}aiBtn();document.body.classList.toggle("kb",document.activeElement===ta);
   $("#main").innerHTML=C.msgs.length||aiBusy
     ?`<div class="ctop"><span class="mut">${esc(modelName(AI.model))}</span><button class="btn sec sm" id="ainew" style="margin:0">New chat</button></div><div class="chat" id="chat">${chatHTML()}</div>`
     :`<div class="hero"><div class="big">✦</div><h2>Ask your coach</h2><p>Answers use your plan, settings and last 8 weeks of workouts. It can also suggest changes for you to approve.</p></div>`+
@@ -1027,6 +1028,11 @@ document.addEventListener("input",ev=>{const i=ev.target;
   if(edBuf&&i.dataset.hd!==undefined){edBuf.dur=i.value;return}
   if(i.dataset.w){draft(i.dataset.w).w=i.value;saveDrafts();refreshWU()}
   if(i.id==="aiq"){aiQ=i.value;aiGrow()}});
+// While typing to the coach, hide the tab bar so the text box sits right on the keyboard.
+document.addEventListener("focusin",ev=>{if(ev.target.id==="aiq")document.body.classList.add("kb")});
+document.addEventListener("focusout",ev=>{if(ev.target.id==="aiq")setTimeout(()=>{if(document.activeElement!==$("#aiq"))document.body.classList.remove("kb")},150)});
+// Tapping Send keeps the keyboard open, like a messaging app.
+document.addEventListener("pointerdown",ev=>{if(ev.target.closest&&ev.target.closest("#aisend")&&document.activeElement===$("#aiq"))ev.preventDefault()});
 document.addEventListener("keydown",ev=>{if(ev.target.id==="aiq"&&ev.key==="Enter"&&!ev.shiftKey&&!ev.isComposing&&matchMedia("(hover:hover)").matches){ev.preventDefault();if(!aiBusy)aiSend(ev.target.value)}});
 document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
   if(i.id==="file"){const f=i.files[0];i.value="";if(!f)return;f.text().then(t=>{let v;try{v=JSON.parse(t)}catch(e){alert("That file isn't valid JSON.");return}importData(v,true)});return}
