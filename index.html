@@ -150,6 +150,7 @@ body.coach{padding-bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 .hero h2{margin:0 0 6px;font-size:22px;letter-spacing:-.01em}.hero p{margin:0;color:var(--mut);font-size:14.5px}
 .sug{display:block;width:100%;text-align:left;font:inherit;font-size:15px;color:var(--tx);border:0;padding:12px 16px;border-radius:20px;margin-bottom:8px;background:var(--glass);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);box-shadow:var(--sh),inset 0 1px 0 var(--edge)}
 .sug b{color:var(--ac);margin-right:6px}
+.qr{display:flex;gap:8px;align-self:flex-start;margin:-2px 0 4px 4px}.qr .btn{margin:0}
 .chg{align-self:stretch;border-radius:24px;padding:14px;background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);box-shadow:var(--sh),inset 0 0 0 2px color-mix(in srgb,var(--ac) 55%,transparent)}
 .chg.off{box-shadow:var(--sh),inset 0 0 0 1px color-mix(in srgb,var(--tx) 14%,transparent)}
 .chg .lb{font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--ac);margin-bottom:4px}
@@ -776,7 +777,7 @@ How the app progresses a lift after a session where every set was completed:
 - Manual: no suggestions.
 With "accessories add sets first" on, compound lifts use the main style and the others add sets first; each lift can be switched in the plan. Lifts that progress by sets use a single rep number; the others use a rep range. Missed sets mean repeat the weight. Deloads take a percentage off after a number of misses in a row, or after a number of sessions without progress. Bodyweight lifts (pull-ups, dips, push-ups and similar) log added weight only, and progress reps first, then added weight. Dumbbell weights are per dumbbell.
 
-Changing the plan: you can't change anything yourself. When the person asks for a change, or agrees to one you suggested, call propose_changes. The app shows it as a card, and nothing changes until they tap Apply. Don't propose changes they haven't asked for or agreed to; suggest them in words first. After calling it, add at most one short sentence. Lines starting with [App] report what the person did with a card.
+Changing the plan: you can't change anything yourself. Call propose_changes when the person asks for a change, and also whenever your answer recommends specific changes to their plan: put them on a card in that same reply instead of asking whether to set them up. The card is the question. The app shows it with Apply and Not now buttons, and nothing changes until they tap Apply. Only hold back the card when you still need an answer from them to know what to change. Explain the reasoning briefly in words, then call it; after calling it, add at most one short sentence. If you end a reply with a question, make it one they can answer with a plain yes or no where you can, because the app shows Yes and No thanks buttons for it. Lines starting with [App] report what the person did with a card.
 
 Running: the person may also be training for a race in the app's Running mode; the RUNNING section of <app_data> has the race, run days and leg days, starting point, pace ranges, every plan week and their recent runs with how hard each felt (1 to 10). How the app plans: about 80% easy running and one quality session a week (strides early on, then tempo and intervals in turn, race-pace work late), weekly miles up at most 10%, a cutback every 4th week, the long run building toward 10 to 12 miles for a half marathon, and a 2-week taper. Long runs and hard sessions are kept off the day before leg day. Each finished week sets up the next: it builds if it went well, repeats if they ran under 90% of the miles or runs felt harder than planned, and eases back if they ran under 75% or something felt very hard. Missed miles are never added back. A run rated 9 or 10 turns a hard session in the next 2 days into an easy run. Paces come from recent runs. To change the running plan, use the running changes in propose_changes; prefer changing single days (override_run, with run_type rest to drop a run) or the starting point over fighting the app's week-to-week rules. Dates are YYYY-MM-DD and weekdays are Mon to Sun.
 
@@ -1007,7 +1008,12 @@ function chatHTML(){coachLoad();const h=[];let lastAI=false;
       else if(b.type==="tool_use"&&C.props[b.id]){h.push(cardHTML(b.id,C.props[b.id]));lastAI=true}}}
   if(aiBusy)h.push((lastAI?"":WHO)+`<div class="m ai" id="ailive">${aiBusy.text?mdHTML(aiBusy.text):`<span class="typing"><i></i><i></i><i></i></span>`}</div>`);
   if(aiErr)h.push(`<div class="m err">${esc(aiErr)}</div>`);
+  else if(!aiBusy&&aiAsks())h.push(`<div class="qr"><button class="btn sm" data-qr="Yes">Yes</button><button class="btn sec sm" data-qr="No thanks">No thanks</button></div>`);
   return h.join("")}
+// Quick replies when the coach's last message ends with a question and no card is waiting on the person.
+function aiAsks(){const m=C.msgs[C.msgs.length-1];if(!m||m.role!=="assistant"||!Array.isArray(m.content))return false;
+  if(m.content.some(b=>b.type==="tool_use"&&C.props[b.id]&&C.props[b.id].st==="pending"))return false;
+  const t=m.content.filter(b=>b.type==="text"&&b.text.trim()).pop();return !!t&&/\?[\s*_)"”']*$/.test(t.text.trim())}
 function aiLive(){const el=$("#ailive");if(!el){aiDraw();return}const near=innerHeight+scrollY>=document.body.scrollHeight-160;
   el.innerHTML=aiBusy.text?mdHTML(aiBusy.text):`<span class="typing"><i></i><i></i><i></i></span>`;if(near)scrollTo(0,document.body.scrollHeight)}
 function aiDraw(){aiBtn();if(view!=="coach")return;const c=$("#chat");if(c&&C&&C.msgs.length){c.innerHTML=chatHTML();scrollTo(0,document.body.scrollHeight)}else render()}
@@ -1399,6 +1405,7 @@ document.addEventListener("click",ev=>{
     const now=Date.now();S.bw=S.bw.filter(b=>dayKey(b.ts)!==dayKey(now)).concat([{ts:now,w:Math.round(v*10)/10}]).sort((a,b)=>a.ts-b.ts);savePlan()}
   else if(B.bwdel){if(!confirm("Delete this weigh-in?"))return;S.bw=S.bw.filter(b=>b.ts!==+B.bwdel);savePlan()}
   else if(t.id==="aisend"){if(aiBusy)aiStop();else aiSend($("#aiq").value);return}
+  else if(B.qr){aiSend(B.qr);return}
   else if(B.sug!==undefined){aiSend(aiSugs()[+B.sug]);return}
   else if(B.ask){const e=planEx().find(x=>x.id===B.ask);view="coach";aiQ=B.ask==="run"?"About today's run: ":e?`About ${e.n}: `:"";render();const q=$("#aiq");q.value=aiQ;aiGrow();q.focus();q.setSelectionRange(aiQ.length,aiQ.length);return}
   else if(B.apply){aiApply(B.apply);return}
