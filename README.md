@@ -66,6 +66,17 @@ allow read, write: if request.auth != null && request.auth.uid == uid
                    && request.auth.token.email in ['you@example.com', 'friend@example.com'];
 ```
 
+## Running mode
+
+Tap the **Workout** title at the top of the first tab and pick **Running**. The tabs switch to Today, Runs, Plan, Coach and Settings; tap the **Running** title to switch back. The app remembers the choice on each device.
+
+- **Set up a race:** distance, date and an optional goal time, your run days and your leg days. The app builds a plan week by week from now to race day.
+- **Bring in recent runs** so the plan starts at the right level: in Runs, tap *Import from Strava / CSV*. From Strava, request your archive (strava.com → Settings → My Account → Download or Delete Your Account → Request your archive) and import the `activities.csv` from the zip. Any CSV with date, distance and time columns works too, or add runs by hand.
+- **Daily use:** Today shows the run, distance and pace range. Tap *Log it done* and enter distance, time and how it felt (1–10).
+- **How the plan works:** about 80% easy running and one harder session a week, weekly miles up by at most about 10%, a cutback every 4th week, the long run building toward 10–12 miles for a half marathon, and a 2-week taper. Long runs and hard sessions stay off the day before leg day. Each finished week sets up the next one: missed runs or very hard ratings hold it or ease it back, and missed miles are never added back.
+
+Runs and the race plan are saved with your account (or on the device for guests) and are included in backups. The AI coach can see your runs and suggest plan changes, which you apply with a tap.
+
 ## AI coach (optional)
 
 The **Coach** tab answers questions about your training using your plan, settings and last 8 weeks of workouts. It can also suggest plan changes, which show up as a card. Nothing changes until you tap **Apply**, and **Undo** puts the plan back.
