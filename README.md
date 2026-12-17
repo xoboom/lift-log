@@ -12,6 +12,7 @@ Hosting is free on **GitHub Pages**. Accounts and sync are free on **Firebase** 
 | `index.html` | The whole app |
 | `firebase-config.js` | Your Firebase keys go here (step 2) |
 | `sw.js`, `manifest.webmanifest`, icons | Let the app open offline and be added to the home screen |
+| `anthropic-sdk.js` | Anthropic's official JavaScript library, used by the AI coach. Only loads when someone uses the coach |
 | `firestore.rules` | Security rules: each person can see only their own data (step 3) |
 | `original-index.html` | Your original version, for reference. You don't need to upload it. |
 
@@ -64,6 +65,20 @@ Anyone who finds the link can create an account. They still see only their own d
 allow read, write: if request.auth != null && request.auth.uid == uid
                    && request.auth.token.email in ['you@example.com', 'friend@example.com'];
 ```
+
+## AI coach (optional)
+
+The **Coach** tab answers questions about your training using your plan, settings and last 8 weeks of workouts. It can also suggest plan changes, which show up as a card. Nothing changes until you tap **Apply**, and **Undo** puts the plan back.
+
+Each person uses their own Anthropic API key, so there's nothing for you to set up or pay for on their behalf:
+
+1. Go to <https://platform.claude.com> and sign up or log in. This is separate from a Claude.ai subscription.
+2. Add credit under **Billing**. $5 lasts a long time, and you can set a monthly spend limit there too.
+3. Create a key under **API keys**, open the Coach tab in Lift Log and paste it in.
+
+Rough cost per question: Claude Opus 5.5 about 2¢ (the default), Sonnet 5.5 about 1¢, Haiku 5.5 well under 1¢. You can switch models in **Settings → AI Coach**.
+
+The key is saved only in that browser on that device. It isn't stored in Firebase or sent anywhere except Anthropic, so it has to be entered once on each device. When you ask a question, your plan, settings and recent workouts are sent to Anthropic along with it.
 
 ## Updating the app later
 
