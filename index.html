@@ -169,6 +169,10 @@ body.kb .tb{display:none}body.kb #aic{bottom:max(8px,calc(env(safe-area-inset-bo
 .cbox textarea{flex:1;resize:none;border:0;background:none;color:var(--tx);font:inherit;line-height:1.35;padding:9px 0;max-height:132px;outline:none}
 .send{flex:none;width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,var(--ac2),var(--ac));box-shadow:0 4px 12px color-mix(in srgb,var(--ac) 35%,transparent)}
 .send:disabled{opacity:.45}
+.note{display:flex;gap:8px;align-items:flex-start;width:100%;margin-top:8px;border:0;font:inherit;font-size:14px;line-height:1.35;text-align:left;color:var(--tx);padding:8px 12px;border-radius:14px;background:var(--field);white-space:pre-wrap;word-break:break-word}
+.noted{margin-top:8px}.noted textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:var(--tx);background:var(--field);border:0;border-radius:14px;padding:10px 12px;resize:none}.noted .btns{margin-top:6px}.noted textarea:focus{outline:2px solid color-mix(in srgb,var(--ac) 60%,transparent)}
+.ntf{display:block;width:100%;box-sizing:border-box;margin-top:8px;text-align:left;font-size:15px}
+.askb.nb{color:var(--mut);background:color-mix(in srgb,var(--mut) 14%,transparent)}
 .askb{border:0;font:inherit;font-size:13px;font-weight:650;color:var(--ac);padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--ac) 14%,transparent);margin:8px 0 0 6px;vertical-align:top}
 .steps2{margin:10px 0 4px;padding-left:22px}.steps2 li{margin:6px 0}
 .keyin{width:100%;margin-top:10px;padding:13px 16px;border-radius:999px;font-family:ui-monospace,Menlo,monospace;font-size:16px}
@@ -240,7 +244,7 @@ if(mode==="run")view="rtoday";
 /* ---------- data clean-up (also upgrades data from the old version) ---------- */
 function normPlan(p){
   if(!p||!Array.isArray(p.days)||!p.days.length)return defPlan();
-  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m&&e.m!==guessMuscle(String(e.n??""))?{m:String(e.m)}:{}),...(e.p==="w"||e.p==="s"?{p:e.p}:{}),...(+e.pt?{pt:+e.pt}:{}),...(e.rr&&isRange(e.rr)?{rr:String(e.rr)}:{})}))}))};
+  return {days:p.days.map(d=>({n:String(d.n||"Workout"),e:(d.e||[]).map(e=>({id:e.id||rid(),n:String(e.n??"Exercise"),s:Math.max(1,parseInt(e.s)||3),r:String(e.r??"8-12"),i:Math.max(0,parseFloat(e.i)||0),...(e.m&&e.m!==guessMuscle(String(e.n??""))?{m:String(e.m)}:{}),...(e.p==="w"||e.p==="s"?{p:e.p}:{}),...(+e.pt?{pt:+e.pt}:{}),...(e.rr&&isRange(e.rr)?{rr:String(e.rr)}:{}),...(String(e.nt??"").trim()?{nt:String(e.nt).trim().slice(0,200)}:{})}))}))};
 }
 const normBW=a=>(Array.isArray(a)?a:[]).map(b=>({ts:+b.ts||0,w:parseFloat(b.w)||0})).filter(b=>b.ts&&b.w>0).sort((a,b)=>a.ts-b.ts);
 const dayKey=ts=>new Date(ts).toDateString();
@@ -365,6 +369,12 @@ function wuHTML(){const d=S.plan.days[tab];if(!S.cfg.wu||!d)return "";const e=wu
   return `<div class="card" id="wu"><button class="wuh" data-wut="1" aria-expanded="${wuOpen}"><span><span class="nm">Warm-up</span><span class="mut" style="display:block">${sum}</span></span><span class="cv">⌄</span></button>${wuOpen?body:""}</div>`}
 const refreshWU=()=>{const el=$("#wu");if(el)el.outerHTML=wuHTML()};
 
+/* Notes on a lift: stay in the plan week to week until removed. */
+let ntEd=null;
+function noteHTML(e){
+  if(ntEd===e.id)return `<div class="noted"><textarea id="ntin" rows="2" maxlength="200" placeholder="Like “5/3/1: week 2 is 3×3”" aria-label="Note for ${esc(e.n)}">${esc(e.nt||"")}</textarea><div class="btns"><button class="btn sm" id="ntsave">Save note</button><button class="btn sec sm" id="ntcancel">Cancel</button>${e.nt?`<button class="btn sec sm bad" id="ntdel">Delete</button>`:""}</div></div>`;
+  return e.nt?`<button class="note" data-nt="${e.id}" aria-label="Edit note for ${esc(e.n)}"><span aria-hidden="true">📝</span><span>${esc(e.nt)}</span></button>`:""}
+function setNote(id,v){const e=planEx().find(x=>x.id===id);if(!e)return;v=String(v||"").trim().slice(0,200);if(v)e.nt=v;else delete e.nt;ntEd=null;savePlan()}
 function train(){
   if(tab>=S.plan.days.length)tab=0;
   const d=S.plan.days[tab],dr=D[tab]||{};
@@ -372,7 +382,7 @@ function train(){
   const h=d.e.map(e=>{const s=sug(e),r=dr[e.id]||{d:[]},wv=r.w!==undefined?r.w:s.w;
   return `<div class="card"><div class="row"><div><div class="nm">${esc(e.n)}</div><div class="mut">${s.s} × ${tgtOf(e,s)} reps${isBW(e.n)?" · bodyweight":""}</div></div>
 <span class="tms" data-slot="${e.id}">${tmHTML(e.id)}</span><input class="w" type="number" inputmode="decimal" step="any" placeholder="${isBW(e.n)?"BW":S.cfg.u+(isDB(e.n)?" each":"")}" aria-label="${isBW(e.n)?"Added weight for "+esc(e.n)+", empty for bodyweight only":"Weight for "+esc(e.n)+(isDB(e.n)?", per dumbbell":"")}" value="${esc(isBW(e.n)&&!+wv?"":wv)}" data-w="${e.id}"></div>
-<div class="hint">${esc(s.m)}</div>${AI.key?`<button class="askb" data-ask="${e.id}" aria-label="Ask the coach about ${esc(e.n)}">✦ Ask</button>`:""}<div class="sets">${Array.from({length:s.s},(_,j)=>chkHTML(repVal(r.d[j],tgtOf(e,s)),tgtOf(e,s),e.id,j)).join("")}</div></div>`}).join("");
+${noteHTML(e)}<div class="hint">${esc(s.m)}</div>${AI.key?`<button class="askb" data-ask="${e.id}" aria-label="Ask the coach about ${esc(e.n)}">✦ Ask</button>`:""}${e.nt||ntEd===e.id?"":`<button class="askb nb" data-nt="${e.id}" aria-label="Add a note to ${esc(e.n)}">+ Note</button>`}<div class="sets">${Array.from({length:s.s},(_,j)=>chkHTML(repVal(r.d[j],tgtOf(e,s)),tgtOf(e,s),e.id,j)).join("")}</div></div>`}).join("");
   $("#main").innerHTML=dayPicker()+importBanner()+wuHTML()+h+`<div class="mut" style="margin:2px 6px 4px;text-align:center">Tap a set once when you hit every rep. Fell short? Tap again to count down to the reps you got.</div><button class="btn" id="fin">Finish workout</button>`;
 }
 /* ---------- editing a logged workout ---------- */
@@ -426,7 +436,7 @@ function edit(){
   const u=S.cfg.u;
   $("#main").innerHTML=planMuscles()+S.plan.days.map((d,a)=>`<div class="card"><input data-dn="${a}" value="${esc(d.n)}" aria-label="Workout name" style="width:100%;font-weight:650;font-size:18px;margin-bottom:4px">`+
   d.e.map((e,b)=>`<div class="exr"><div class="r1"><input data-f="n" data-a="${a}" data-b="${b}" value="${esc(e.n)}" aria-label="Exercise name"><button class="x" data-rm="${a},${b}" aria-label="Remove ${esc(e.n)}">×</button></div>
-<div class="r2"><label><span>Sets</span>${pickHTML("s",a,b,e.s)}</label><label><span>Reps</span>${pickHTML("r",a,b,e.r)}</label><label><span>+${u}</span>${pickHTML("i",a,b,e.i)}</label><label><span>Muscle</span><select data-f="m" data-a="${a}" data-b="${b}"><option value="" ${e.m?"":"selected"}>Auto · ${guessMuscle(e.n)}</option>${MUS.map(m=>`<option ${m===e.m?"selected":""}>${m}</option>`).join("")}</select></label></div>${accOn()?pkHTML(e,a,b):""}</div>`).join("")+
+<div class="r2"><label><span>Sets</span>${pickHTML("s",a,b,e.s)}</label><label><span>Reps</span>${pickHTML("r",a,b,e.r)}</label><label><span>+${u}</span>${pickHTML("i",a,b,e.i)}</label><label><span>Muscle</span><select data-f="m" data-a="${a}" data-b="${b}"><option value="" ${e.m?"":"selected"}>Auto · ${guessMuscle(e.n)}</option>${MUS.map(m=>`<option ${m===e.m?"selected":""}>${m}</option>`).join("")}</select></label></div><input class="ntf" data-f="nt" data-a="${a}" data-b="${b}" value="${esc(e.nt||"")}" maxlength="200" placeholder="Note (optional), stays until you clear it" aria-label="Note for ${esc(e.n)}">${accOn()?pkHTML(e,a,b):""}</div>`).join("")+
   `<div class="btns"><button class="btn sec sm" data-add="${a}">+ Add exercise</button>${S.plan.days.length>1?`<button class="btn sec sm bad" data-rmday="${a}">Remove day</button>`:""}</div></div>`).join("")+
   `<button class="btn sec" id="addday">+ Add workout day</button><button class="btn sec" id="rst">Reset plan to default</button><div class="mut" style="margin:8px 4px">“+${u}” is how much weight is added after you check every set. Renaming an exercise keeps its history; to start an exercise fresh, remove it and add a new one. See Settings for how progression works.</div>`;
 }
@@ -775,7 +785,7 @@ How the app progresses a lift after a session where every set was completed:
 - Linear: add the increment.
 - Add sets first: one more set next time (up to 2 extra); then add the increment and go back to the base sets.
 - Manual: no suggestions.
-With "accessories add sets first" on, compound lifts use the main style and the others add sets first; each lift can be switched in the plan. Lifts that progress by sets use a single rep number; the others use a rep range. Missed sets mean repeat the weight. Deloads take a percentage off after a number of misses in a row, or after a number of sessions without progress. Bodyweight lifts (pull-ups, dips, push-ups and similar) log added weight only, and progress reps first, then added weight. Dumbbell weights are per dumbbell.
+With "accessories add sets first" on, compound lifts use the main style and the others add sets first; each lift can be switched in the plan. Lifts that progress by sets use a single rep number; the others use a rep range. Missed sets mean repeat the weight. Deloads take a percentage off after a number of misses in a row, or after a number of sessions without progress. Bodyweight lifts (pull-ups, dips, push-ups and similar) log added weight only, and progress reps first, then added weight. Dumbbell weights are per dumbbell. A lift can carry the person's own note, often a different progression they follow for that lift (like 5/3/1). The app's suggestions don't read notes, so when a note says how they run the lift, go by the note.
 
 Changing the plan: you can't change anything yourself. Call propose_changes when the person asks for a change, and also whenever your answer recommends specific changes to their plan: put them on a card in that same reply instead of asking whether to set them up. The card is the question. The app shows it with Apply and Not now buttons, and nothing changes until they tap Apply. Only hold back the card when you still need an answer from them to know what to change. Explain the reasoning briefly in words, then call it; after calling it, add at most one short sentence. If you end a reply with a question, make it one they can answer with a plain yes or no where you can, because the app shows Yes and No thanks buttons for it. Lines starting with [App] report what the person did with a card, and which part of the app they are in: Lifting or Running. One chat covers both. When a question could be about either, like "what should I change?" or "how am I doing?", answer about the part they are in; bring in the other when it matters, such as heavy leg work near a hard run.
 
@@ -818,7 +828,7 @@ const AI_TOOL={name:"propose_changes",eager_input_streaming:true,
    easy_pace:{type:"string",description:"set_run_baseline: easy pace per mile like 10:15, or empty to use their runs"},
    reset:{type:"boolean",description:"set_run_baseline: go back to working the starting point out from their runs"},
    run_type:{type:"string",enum:["easy","strides","long","longrp","tempo","intervals","racepace","shakeout","rest"],description:"override_run. longrp = long run with a race-pace finish; rest removes the run"},
-   note:{type:"string",description:"override_run: what to do, shown on the day, like \"6 × 400 m at 5K effort\""}},required:["op"]}}},
+   note:{type:"string",description:"override_run: what to do, shown on the day, like \"6 × 400 m at 5K effort\". update_exercise, add_exercise, replace_exercise: the note shown on the lift every week (empty string removes it)"}},required:["op"]}}},
   required:["summary","changes"]}};
 
 /* What the coach sees: plan, settings and the last 8 weeks, as compact text. */
@@ -829,7 +839,7 @@ function aiSnapshot(){const c=S.cfg,u=c.u,L=[];
   L.push("","PLAN. Each exercise: sets × reps | increment | muscle | progresses by | next session as the app suggests it");
   S.plan.days.forEach((d,a)=>{L.push(`Day ${a+1}: ${d.n}`);if(!d.e.length)L.push("- (no exercises)");
     d.e.forEach(e=>{const q=sug(e),md=modeOf(e);
-      L.push(`- ${e.n} | ${e.s} × ${e.r} | +${e.i} ${u} | ${e.m||guessMuscle(e.n)} | ${md==="sets"?"sets":"weight"} (${MN[md]})${isBW(e.n)?" | bodyweight lift, weight = added":""}${isDB(e.n)?" | per dumbbell":""} | next: ${q.w!==""?fw(q.w,e.n)+" ":""}${q.s} × ${tgtOf(e,q)}. App says: "${q.m}"`)})});
+      L.push(`- ${e.n} | ${e.s} × ${e.r} | +${e.i} ${u} | ${e.m||guessMuscle(e.n)} | ${md==="sets"?"sets":"weight"} (${MN[md]})${isBW(e.n)?" | bodyweight lift, weight = added":""}${isDB(e.n)?" | per dumbbell":""}${e.nt?` | person's note: "${e.nt}"`:""} | next: ${q.w!==""?fw(q.w,e.n)+" ":""}${q.s} × ${tgtOf(e,q)}. App says: "${q.m}"`)})});
   L.push("","Weekly working sets per muscle in the plan: "+Object.entries(plannedSets()).map(([m,n])=>`${m} ${n}`).join(", "));
   const W=S.log.filter(w=>w.ts>=Date.now()-56*864e5).slice(-40);
   L.push("",`WORKOUTS in the last 8 weeks (${W.length} shown, ${S.log.length} logged in total). Each lift: weight × reps per set, 0 = set not done`);
@@ -859,6 +869,7 @@ function aiRun(changes){
     if(c.progress_by!=null){const was=e.p||autoPK(e),v=c.progress_by==="weight"?"w":c.progress_by==="sets"?"s":c.progress_by==="auto"?autoPK(e):null;
       if(!v)throw Error(`progress_by must be weight, sets or auto.`);
       if(v!==was||(c.progress_by==="auto")!==!e.p){diff.push(`Progresses by ${was==="s"?"sets":"weight"} → ${v==="s"?"sets":"weight"}${c.progress_by==="auto"?" (automatic)":""}`);if(c.progress_by==="auto")delete e.p;else e.p=v;e.pt=Date.now()}}
+    if(c.note!=null){const v=String(c.note).trim().slice(0,200);if(v!==(e.nt||"")){diff.push(v?`Note → “${v}”`:"Note removed");if(v)e.nt=v;else delete e.nt}}
     fitReps(e)};
   const desc=e=>`${e.s} × ${e.r} · +${e.i} ${u}`;
   for(const c of changes){if(!c||typeof c!=="object")throw Error("A change is malformed.");
@@ -1350,7 +1361,7 @@ document.addEventListener("click",ev=>{
   const t=ev.target.closest("button");if(!t)return;const B=t.dataset;
   if(t.id==="mb"){menuOpen=!menuOpen}
   else if(B.t!==undefined){view="train";tab=+B.t;menuOpen=false;scrollTo(0,0)}
-  else if(B.v){view=B.v;menuOpen=false;RF=null;if(S.run.race)SB=null;scrollTo(0,0)}
+  else if(B.v){view=B.v;ntEd=null;menuOpen=false;RF=null;if(S.run.race)SB=null;scrollTo(0,0)}
   else if(t.id==="modesw"){modeOpen=!modeOpen}
   else if(B.md){setMode(B.md)}
   else if(t.id==="rlogbtn"){const x=runTodayItem();RF={d:ymd(Date.now()),t:x?x.t:"easy",mi:x?x.mi:"",sec:0,rpe:0};scrollTo(0,0)}
@@ -1405,6 +1416,10 @@ document.addEventListener("click",ev=>{
   else if(t.id==="bwsave"){const v=parseFloat($("#bwin").value);if(!(v>0)){$("#bwin").focus();return}
     const now=Date.now();S.bw=S.bw.filter(b=>dayKey(b.ts)!==dayKey(now)).concat([{ts:now,w:Math.round(v*10)/10}]).sort((a,b)=>a.ts-b.ts);savePlan()}
   else if(B.bwdel){if(!confirm("Delete this weigh-in?"))return;S.bw=S.bw.filter(b=>b.ts!==+B.bwdel);savePlan()}
+  else if(B.nt){ntEd=B.nt;render();const ta=$("#ntin");if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}return}
+  else if(t.id==="ntsave"){setNote(ntEd,$("#ntin").value)}
+  else if(t.id==="ntcancel"){ntEd=null}
+  else if(t.id==="ntdel"){if(!confirm("Delete this note?"))return;setNote(ntEd,"")}
   else if(t.id==="aisend"){if(aiBusy)aiStop();else aiSend($("#aiq").value);return}
   else if(B.qr){aiSend(B.qr);return}
   else if(B.sug!==undefined){aiSend(aiSugs()[+B.sug]);return}
@@ -1449,6 +1464,7 @@ document.addEventListener("change",ev=>{const i=ev.target,B=i.dataset;
     const b={...(S.run.base||{w:0,l:0,p:0}),[B.rb]:B.rb==="w"?Math.min(100,Math.max(0,v)):B.rb==="l"?Math.min(30,Math.max(0,v)):v};S.run.base=b.w||b.l||b.p?b:null;savePlan();return}
   if(B.dn!==undefined){S.plan.days[+B.dn].n=i.value.trim()||"Workout";savePlan()}
   else if(B.f==="m"){const e=S.plan.days[+B.a].e[+B.b];if(i.value)e.m=i.value;else delete e.m;savePlan();refreshPM()}
+  else if(B.f==="nt"){const e=S.plan.days[+B.a].e[+B.b],v=i.value.trim().slice(0,200);if(v)e.nt=v;else delete e.nt;savePlan()}
   else if(B.f&&i.value==="__other"){const e=S.plan.days[+B.a].e[+B.b],q={s:"How many sets?",r:{one:"Reps for every set (one number, like 10)",range:"Rep range (like 8-12)",any:"Reps (one number like 8, or a range like 8-12)"}[repKind(S.plan.days[+B.a].e[+B.b])],i:`Weight to add each time (${S.cfg.u})`}[B.f];
     const v=prompt(q,String(e[B.f]));const k=repKind(e),ok=v!==null&&(B.f==="r"?(k==="one"?/^\s*\d+\s*$/.test(v):k==="range"?isRange(v):/^\s*\d+(\s*-\s*\d+)?\s*$/.test(v)):Number.isFinite(parseFloat(v)));
     if(ok){e[B.f]=B.f==="r"?v.replace(/\s/g,""):Math.max(B.f==="s"?1:0,B.f==="s"?Math.round(parseFloat(v)):parseFloat(v));savePlan();refreshPM()}
